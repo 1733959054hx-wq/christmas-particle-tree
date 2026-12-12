@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>圣诞制礼台</title>
+  </head>
+  <body>
+    <main class="workbench">
+      <header class="masthead">
+        <span class="seal" aria-hidden="true">✦</span>
+        <h1>圣诞制礼台</h1>
+        <p>为每个人写一封专属的雪夜祝福。</p>
+      </header>
+      <form id="gift-form" class="letter-editor">
+        <label for="page">收礼页地址</label>
+        <input id="page" type="url" required value="http://101.35.46.125:8082/" autocomplete="off" aria-describedby="address-help" />
+        <div class="actions address-presets" role="group" aria-label="收礼页地址快捷选项">
+          <button id="public-address" class="secondary" type="button" aria-pressed="true">正式站点</button>
+          <button id="local-address" class="secondary" type="button" value="http://127.0.0.1:5173/" aria-pressed="false">本机预览</button>
+        </div>
+        <small id="address-help">选好地址后再生成链接。地址也可以手动修改。</small>
+        <label for="recipient">收礼人姓名</label>
+        <input id="recipient" type="text" required maxlength="14" placeholder="Danny" autocomplete="off" />
+        <label for="message">祝福语 <span id="message-count"></span></label>
+        <textarea id="message" rows="4" maxlength="72"></textarea>
+        <label for="sender">落款 <span>选填</span></label>
+        <input id="sender" type="text" maxlength="14" autocomplete="off" placeholder="你的名字" />
+        <label for="song">专属背景音乐 <span>随链接封入</span></label>
+        <div class="song-row">
+          <select id="song"></select>
+          <button id="audition" class="secondary" type="button">试听</button>
+        </div>
+        <fieldset class="forest-picker">
+          <legend>专属雪夜场景 <span>随链接封入，收礼页也可随时切换</span></legend>
+          <div id="forest-options" class="forest-options" role="radiogroup"></div>
+        </fieldset>
+        <fieldset class="font-picker">
+          <legend>祝福信字体风格 <span>仅作用于祝福信 · 随链接封入</span></legend>
+          <div id="font-options" class="font-options" role="radiogroup"></div>
+        </fieldset>
+        <fieldset class="color-picker">
+          <legend>祝福信文字色调 <span>随链接封入</span></legend>
+          <div id="color-options" class="color-options" role="radiogroup"></div>
+        </fieldset>
+        <button class="primary" type="submit">生成祝福链接</button>
+      </form>
+      <section class="preview-area" aria-label="收礼预览">
+        <article class="preview-letter">
+          <span class="preview-star" aria-hidden="true">✦</span>
+          <p id="preview-wish" class="preview-wish">Merry Christmas</p>
+          <h2 id="preview-title"></h2>
+          <p id="preview-message"></p>
+          <p id="preview-sender" class="signature"></p>
+        </article>
+        <section id="delivery" class="delivery" hidden>
+          <label for="link">祝福链接</label>
+          <input id="link" type="text" readonly />
+          <div class="actions">
+            <button id="copy" class="primary" type="button">复制链接</button>
+            <a id="open" target="_blank" rel="noopener noreferrer">预览收礼页</a>
+          </div>
+        </section>
+        <p id="result" class="result" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

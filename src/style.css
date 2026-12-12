@@ -1,0 +1,721 @@
+:root {
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --glass-bg: rgba(7, 14, 32, 0.52);
+  --glass-border: rgba(235, 202, 134, 0.22);
+  --glass-border-active: rgba(246, 217, 152, 0.68);
+  --text-ivory: #f8f2e4;
+  --text-muted: rgba(232, 222, 201, 0.72);
+  --gold: #ebc87e;
+  --gold-bright: #ffe5a8;
+  --emerald: #44d399;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app,
+#canvas-host {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: var(--font-sans);
+  color: var(--text-ivory);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: relative;
+}
+
+#canvas-host {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  cursor: grab;
+  touch-action: none;
+}
+
+#canvas-host:active {
+  cursor: grabbing;
+}
+
+.ceremony-effects {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gift-letter {
+  position: fixed;
+  top: 29.5%;
+  right: max(3vw, env(safe-area-inset-right));
+  z-index: 3;
+  width: min(30vw, 460px);
+  max-height: 62vh;
+  max-height: 62dvh;
+  transform: translateY(-50%);
+  overflow: hidden;
+  visibility: hidden;
+  font-family: "Sacramento", "Snow Letter Kai", "Kaiti SC", STKaiti, KaiTi, serif;
+  font-weight: 400;
+  color: var(--letter-body, #fff4df);
+  text-shadow:
+    0 1px 3px #061121,
+    0 0 12px var(--letter-glow, rgba(245, 210, 140, 0.52)),
+    0 0 24px var(--letter-glow-soft, rgba(245, 210, 140, 0.22));
+}
+
+.gift-letter[data-letter-font="romantic"] {
+  font-family: "Great Vibes", "Ma Shan Zheng", "STXingkai", "Kaiti SC", cursive;
+  letter-spacing: 0.05em;
+}
+.gift-letter[data-letter-font="handwriting"] {
+  font-family: "Sacramento", "Snow Letter Kai", "Kaiti SC", STKaiti, KaiTi, serif;
+  letter-spacing: 0.02em;
+}
+.gift-letter[data-letter-font="vintage"] {
+  font-family: "Cormorant Garamond", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+}
+.gift-letter[data-letter-font="luxury"] {
+  font-family: "Cinzel", "ZCOOL XiaoWei", "Songti SC", serif;
+  letter-spacing: 0.08em;
+}
+.gift-letter[data-letter-font="expressive"] {
+  font-family: "Dancing Script", "Zhi Mang Xing", "STXingkai", cursive;
+  letter-spacing: 0.04em;
+}
+
+.gift-letter.is-writing { visibility: visible; }
+.gift-letter-sheet { position: relative; padding: 4px 12px 6px 10px; }
+/* Borderless deep-night halo so fireworks & bloom never wash out the handwriting */
+.gift-letter-sheet::before {
+  content: "";
+  position: absolute;
+  inset: -8% -10% -12% -10%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 78% 76% at 54% 52%,
+    rgba(3, 8, 20, 0.62) 0%,
+    rgba(3, 8, 20, 0.42) 52%,
+    rgba(3, 8, 20, 0) 100%
+  );
+}
+.gift-letter .star-wish-inline {
+  position: static;
+  display: block;
+  width: auto;
+  margin: 0 0 clamp(6px, 1.5vh, 16px);
+  color: var(--letter-title, #fff0ce);
+  font-size: clamp(30px, 4.1vw, 56px);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: none;
+  filter: none;
+}
+.gift-letter[data-letter-font="romantic"] .star-wish-inline {
+  font-size: clamp(30px, 4.2vw, 56px);
+  letter-spacing: 0.03em;
+}
+.gift-letter[data-letter-font="vintage"] .star-wish-inline {
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(26px, 3.4vw, 46px);
+  letter-spacing: 0.06em;
+}
+.gift-letter[data-letter-font="luxury"] .star-wish-inline {
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: clamp(20px, 2.5vw, 34px);
+  letter-spacing: 0.16em;
+}
+.gift-letter[data-letter-font="expressive"] .star-wish-inline {
+  font-weight: 600;
+  font-size: clamp(28px, 3.8vw, 52px);
+  letter-spacing: 0.02em;
+}
+.gift-letter h1, .gift-letter p { margin: 0; font-weight: inherit; text-wrap: pretty; }
+.gift-letter-title { color: var(--letter-title, #fff0ce); font-size: clamp(20px, 2.8vw, 42px); line-height: 1.28; }
+.gift-letter .gift-letter-message { margin-top: clamp(10px, 2.6vh, 24px); font-size: clamp(14px, 1.75vw, 24px); line-height: 1.65; }
+.gift-letter.is-long .gift-letter-message { font-size: clamp(13px, 1.55vw, 21px); line-height: 1.52; }
+.gift-letter .gift-letter-signature {
+  margin-top: clamp(10px, 2.2vh, 22px);
+  color: var(--letter-sig, #ffe4b8);
+  text-align: right;
+  font-size: clamp(18px, 2.15vw, 29px);
+  line-height: 1.38;
+  text-shadow:
+    0 2px 6px rgba(3, 8, 20, 0.95),
+    0 0 12px var(--letter-glow, rgba(245, 210, 140, 0.58)),
+    0 0 22px var(--letter-glow-soft, rgba(245, 210, 140, 0.28));
+}
+.gift-letter[data-letter-font="handwriting"] .gift-letter-signature,
+.gift-letter[data-letter-font="romantic"] .gift-letter-signature {
+  font-size: clamp(22px, 2.55vw, 35px);
+}
+.gift-letter[data-letter-font="expressive"] .gift-letter-signature {
+  font-size: clamp(20px, 2.35vw, 32px);
+}
+.gift-letter .ink-glyph { display: inline-block; white-space: pre; }
+.gift-letter .has-point-ink .ink-glyph:not(.is-inking) { visibility: hidden; opacity: 0; }
+.gift-letter .has-point-ink .ink-glyph.is-inking { visibility: visible; }
+.gift-ink-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (max-height: 530px) {
+  .gift-letter .star-wish-inline { font-size: clamp(22px, min(4.2vw, 7.2vh), 38px); }
+  .gift-letter[data-letter-font="luxury"] .star-wish-inline { font-size: clamp(16px, min(2.8vw, 5.2vh), 26px); }
+  .gift-letter-title { font-size: clamp(18px, min(4vw, 7vh), 34px); }
+  .gift-letter .gift-letter-message { font-size: clamp(13px, min(2.3vw, 3.8vh), 19px); line-height: 1.48; }
+  .gift-letter .gift-letter-signature { font-size: clamp(16px, min(2.6vw, 4.4vh), 24px); }
+  .gift-letter.is-long .gift-letter-message { font-size: clamp(12px, min(2.1vw, 3.4vh), 17px); line-height: 1.4; }
+}
+
+#landscape-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  place-items: center;
+  overflow: hidden;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% 35%, #172c46, #070e1c 78%);
+  color: var(--text-ivory);
+  text-align: center;
+}
+#app.needs-landscape #landscape-prompt { display: grid; }
+@media (orientation: portrait) and (any-pointer: coarse) {
+  #app:not(.orientation-ready) #landscape-prompt { display: grid; }
+}
+.landscape-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .34;
+  pointer-events: none;
+}
+.landscape-preview:not([src]) { visibility: hidden; }
+#landscape-prompt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #060e1f36 5%, #081022b8 45%, #060e1f 94%);
+  pointer-events: none;
+}
+.landscape-content {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 330px);
+  text-shadow: 0 2px 14px #040915;
+}
+.landscape-phone {
+  display: grid;
+  place-items: end center;
+  margin: 0 auto 28px;
+  width: 32px;
+  height: 53px;
+  border: 2px solid var(--gold-bright);
+  border-radius: 8px;
+  box-shadow: 0 0 21px #ebc87e33, inset 0 0 10px #ebc87e22;
+  transform: rotate(-90deg);
+  animation: landscape-turn 3.2s ease-in-out infinite;
+}
+.landscape-phone::after {
+  content: "";
+  width: 10px;
+  height: 2px;
+  margin-bottom: 4px;
+  border-radius: 2px;
+  background: var(--gold-bright);
+}
+@keyframes landscape-turn {
+  0%, 15% { transform: rotate(0); }
+  36%, 82% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landscape-phone { animation: none; }
+}
+.landscape-content h1 {
+  margin: 0 0 12px;
+  color: var(--gold-bright);
+  font: 600 clamp(28px, 8vw, 36px)/1.2 var(--font-serif);
+  letter-spacing: .08em;
+}
+.landscape-content p { margin: 0; font-size: 15px; line-height: 1.65; }
+.landscape-content .landscape-help {
+  margin: 20px auto 0;
+  max-width: 23em;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.landscape-continue {
+  min-height: 44px;
+  margin-top: 15px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--gold-bright);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.needs-landscape .gift-letter, .needs-landscape .hud-layer { visibility: hidden; }
+
+/* While waiting to open the 3D snow-clearing gift box, keep ONLY the single sleek camera gesture icon floating quietly */
+.hud-layer.is-waiting-unbox .hud-dock > .icon-btn:not(.camera-btn) {
+  display: none;
+}
+
+.hud-layer.is-waiting-unbox .hud-dock {
+  padding: 5px;
+  gap: 0;
+}
+
+#scene-fallback[hidden] { display: none; }
+#scene-fallback {
+  position: relative;
+  height: 100%;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--gold-bright);
+  background: radial-gradient(ellipse at 50% 66%, #243c47, #0a1427 55%, #040815 100%);
+}
+#scene-fallback p { z-index: 1; font-family: var(--font-serif); letter-spacing: .30em; }
+.forest-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.has-gift-letter #scene-fallback p { display: none; }
+
+.star-wish {
+  position: fixed;
+  z-index: 2;
+  right: clamp(24px, 6.5vw, 132px);
+  top: 38%;
+  margin: 0;
+  transform: translate3d(0, -50%, 0);
+  pointer-events: none;
+  opacity: 0;
+  font-family: "Sacramento", "Great Vibes", Georgia, serif;
+  font-size: clamp(34px, 4.6vw, 66px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #fff2d6;
+  text-shadow:
+    0 1px 4px #061121,
+    0 0 14px rgba(245, 210, 140, 0.62),
+    0 0 28px rgba(245, 210, 140, 0.28);
+}
+
+.star-wish.is-visible {
+  opacity: 1;
+}
+.star-wish-text {
+  margin: 0;
+}
+.star-wish .ink-glyph {
+  display: inline-block;
+  white-space: pre;
+}
+.star-wish.has-point-ink .ink-glyph:not(.is-inking) {
+  visibility: hidden;
+  opacity: 0;
+}
+.star-wish.has-point-ink .ink-glyph.is-inking {
+  visibility: visible;
+}
+
+@media (max-aspect-ratio: 6 / 5) {
+  .star-wish {
+    top: max(clamp(32px, 11dvh, 110px), env(safe-area-inset-top));
+    right: max(clamp(16px, 5vw, 48px), env(safe-area-inset-right));
+    font-size: clamp(26px, 6vw, 46px);
+    transform: none;
+  }
+}
+
+.ui-svg-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Shared Glassmorphism surface */
+.glass-surface {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow:
+    0 14px 40px rgba(1, 4, 14, 0.45),
+    inset 0 1px 0 rgba(255, 244, 214, 0.12);
+}
+
+/* ========================
+   1. Cinema Auto-Hiding Whisper HUD
+   ======================== */
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+}
+
+.hud-layer.is-visible {
+  opacity: 1;
+}
+
+/* Pure 5-icon capsule that fades cleanly to 0% opacity when idle */
+.hud-dock {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  max-width: calc(100vw - 24px);
+  opacity: 0.94;
+  transition: opacity 0.65s ease, transform 0.5s ease;
+}
+
+.hud-dock.is-idle {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.icon-btn {
+  position: relative;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  padding: 0;
+  color: rgba(242, 228, 198, 0.74);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.25s ease,
+    transform 0.15s ease;
+}
+
+.icon-btn:hover {
+  color: var(--gold-bright);
+  background: rgba(235, 200, 126, 0.12);
+  border-color: rgba(235, 200, 126, 0.32);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.icon-btn:focus-visible {
+  outline: 1.5px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.icon-btn.is-active {
+  color: var(--gold-bright);
+  background: radial-gradient(circle, rgba(255, 229, 168, 0.24), rgba(229, 183, 98, 0.1));
+  border-color: var(--glass-border-active);
+  box-shadow: 0 0 14px rgba(235, 200, 126, 0.24);
+}
+
+.icon-btn.is-cam-on {
+  color: #9ff0cc;
+  border-color: rgba(68, 211, 153, 0.52);
+  background: rgba(68, 211, 153, 0.12);
+}
+
+/* Hover tooltip above each icon button (desktop) */
+.icon-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--gold-bright);
+  background: rgba(6, 13, 30, 0.88);
+  border: 1px solid rgba(235, 200, 126, 0.28);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .icon-btn:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Ephemeral onboarding whisper hint (fades away completely) */
+.whisper-hint {
+  position: fixed;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  pointer-events: none;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(248, 236, 208, 0.72);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.whisper-hint.is-visible {
+  opacity: 1;
+}
+
+/* Gesture gate that summons Santa's sleigh (finger heart, long-press the apex star, or tap) */
+.summon-gate {
+  position: fixed;
+  bottom: max(104px, calc(env(safe-area-inset-bottom) + 94px));
+  left: 50%;
+  transform: translate(-50%, 8px);
+  z-index: 17;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  cursor: default;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  /* No backdrop-filter: blurring a live WebGL canvas every frame costs a lot of frame time. */
+  background: rgba(12, 20, 40, 0.62);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease,
+    visibility 0.45s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.summon-gate.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.summon-gate.is-clickable {
+  pointer-events: auto;
+  cursor: pointer;
+  border-color: var(--glass-border);
+}
+
+.summon-gate.is-charging {
+  box-shadow:
+    0 0 18px rgba(235, 200, 126, 0.34),
+    0 14px 40px rgba(1, 4, 14, 0.45),
+    inset 0 1px 0 rgba(255, 244, 214, 0.12);
+}
+
+.summon-gate__label {
+  position: relative;
+  z-index: 1;
+}
+
+.summon-gate__charge {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(235, 200, 126, 0.1), rgba(255, 229, 168, 0.34));
+  transition: transform 0.12s linear;
+}
+
+/* ========================
+   2. Camera PiP (ONLY rendered when camera is active/loading)
+   ======================== */
+.camera-widget {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px));
+  pointer-events: auto;
+  width: 184px;
+  border-radius: 18px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+}
+
+.camera-widget.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.camera-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--gold-bright);
+}
+
+.camera-preview-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(2, 6, 18, 0.85);
+  border: 1px solid rgba(235, 200, 126, 0.16);
+}
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+/* ========================
+   3. Greeting Card Modal (HEART)
+   ======================== */
+/* ========================
+   3. Toast Cue
+   ======================== */
+.toast-banner {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 50;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+
+.toast-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ========================
+   Responsive Mobile Rules
+   ======================== */
+@media (max-width: 720px) {
+  .hud-dock {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 2px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .whisper-hint {
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 60px));
+  }
+
+  .summon-gate {
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 88px));
+  }
+
+  .camera-widget {
+    width: 148px;
+    right: 10px;
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-layer,
+  .hud-dock,
+  .toast-banner,
+  .whisper-hint {
+    transition: none;
+  }
+}

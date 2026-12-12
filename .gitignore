@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+*.local
+public/mediapipe/wasm
+
+# 本地产物：旧版 2D 备份、原始素材与工具目录，体积较大不入库
+_backup_2d_cinema
+素材
+.screenshots
+.trae-html-share-packages
+.workbuddy
+.wbapp_*.genie
