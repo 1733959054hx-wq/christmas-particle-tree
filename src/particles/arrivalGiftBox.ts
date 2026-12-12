@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   abs,
   attribute,
@@ -39,6 +40,32 @@ export interface ArrivalGiftBoxSystem {
   dispose: () => void;
 }
 
+/** Sweep a wide satin strip from the knot, around the folded edge and back under itself. */
+function createBowLoop(): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.035, 0),
+    new THREE.Vector3(0.19, 0.18, -0.016),
+    new THREE.Vector3(0.37, 0.20, -0.03),
+    new THREE.Vector3(0.405, 0.085, 0),
+    new THREE.Vector3(0.27, 0.015, 0.012),
+    new THREE.Vector3(0, 0.022, 0),
+  ]);
+  const geometry = new THREE.PlaneGeometry(1, 1, 4, 30);
+  const positions = geometry.attributes.position;
+  for (let row = 0; row <= 30; row++) {
+    const t = row / 30;
+    const center = curve.getPoint(t);
+    const width = 0.038 + 0.046 * Math.sin(t * Math.PI);
+    for (let col = 0; col <= 4; col++) {
+      const v = col / 2 - 1;
+      const fold = 0.012 * (1 - v * v) + 0.042 * v * Math.sin(2 * Math.PI * t);
+      positions.setXYZ(row * 5 + col, center.x, center.y + fold, center.z + width * v);
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function createCrimsonVelvetTexture(): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
@@ -47,9 +74,9 @@ function createCrimsonVelvetTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#9e152c');
-    grad.addColorStop(0.5, '#7c0f22');
-    grad.addColorStop(1, '#5c0918');
+    grad.addColorStop(0, '#9e0d25');
+    grad.addColorStop(0.5, '#75081a');
+    grad.addColorStop(1, '#480614');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
@@ -236,19 +263,17 @@ function createParchmentCardTexture(gift: GiftParams, maxAnisotropy: number): TH
     // 6. Recipient Title ("致 Danny" or "雪夜圣诞树") in deep espresso ink
     const titleText = gift.hasCustomParams ? `致 ${gift.to}` : '雪夜圣诞树';
     const titleLen = Array.from(titleText).length;
-    const titleSize = titleLen > 12 ? 68 : titleLen > 8 ? 82 : 102;
+    const titleSize = titleLen > 12 ? 68 : titleLen > 8 ? 88 : 116;
     ctx.fillStyle = '#1b1109';
     ctx.font = `700 ${titleSize}px "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif`;
     ctx.fillText(titleText, W / 2, 344, W - 150);
 
     // 7. Subtitle ("来自 xxx 的一封雪夜星光祝福") in crisp dark sepia ink
-    const subText = gift.hasCustomParams
-      ? gift.from && gift.from !== DEFAULT_GIFT_FROM
-        ? `来自 ${gift.from} 的一封雪夜星光祝福`
-        : '一份为你点亮的雪夜星光礼物'
-      : '伴着冬夜八音盒旋律的专属星光礼物';
+    const subText = gift.hasCustomParams && gift.from && gift.from !== DEFAULT_GIFT_FROM
+      ? `来自 ${gift.from} 的一封雪夜星光祝福`
+      : '轻触礼盒，点亮这个雪夜';
     ctx.fillStyle = '#3b2615';
-    ctx.font = '500 44px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+    ctx.font = '500 52px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     const subLines = wrapCanvasText(ctx, subText, W - 160, 2);
     const baseSubY = subLines.length > 1 ? 464 : 482;
     for (let i = 0; i < subLines.length; i++) {
@@ -297,24 +322,25 @@ export function createArrivalGiftBox(
 
   const velvetMat = new THREE.MeshStandardNodeMaterial({
     map: velvetTex,
-    roughness: 0.62,
+    roughness: 0.87,
+    color: 0xdfc8c8,
     metalness: 0.08,
     transparent: true,
     depthWrite: true,
   });
   const vNdotV = abs(dot(normalView, positionViewDirection)).clamp(0.0, 1.0);
   const vFresnel = pow(float(1.0).sub(vNdotV), float(2.4));
-  velvetMat.emissiveNode = color(0x4d0a16).mul(0.55).add(color(0xffc978).mul(vFresnel).mul(0.24));
+  velvetMat.emissiveNode = color(0x4d0a16).mul(0.55).add(color(0xffbd83).mul(vFresnel).mul(0.07));
   velvetMat.opacityNode = uBoxFade;
 
   const lidVelvetMat = new THREE.MeshStandardNodeMaterial({
-    map: velvetTex,
-    roughness: 0.62,
+    color: 0x8d0c21,
+    roughness: 0.84,
     metalness: 0.08,
     transparent: true,
     depthWrite: true,
   });
-  lidVelvetMat.emissiveNode = color(0x4d0a16).mul(0.55).add(color(0xffc978).mul(vFresnel).mul(0.24));
+  lidVelvetMat.emissiveNode = color(0x4d0a16).mul(0.55).add(color(0xffbd83).mul(vFresnel).mul(0.07));
   lidVelvetMat.opacityNode = uLidFade;
 
   const interiorMat = new THREE.MeshStandardNodeMaterial({
@@ -328,15 +354,16 @@ export function createArrivalGiftBox(
   interiorMat.opacityNode = uBoxFade;
 
   const goldRibbonMat = new THREE.MeshStandardNodeMaterial({
-    color: 0xf4cf7e,
-    roughness: 0.24,
+    color: 0xe9af59,
+    side: THREE.DoubleSide,
+    roughness: 0.27,
     metalness: 0.68,
     transparent: true,
     depthWrite: true,
   });
   const rNdotV = abs(dot(normalView, positionViewDirection)).clamp(0.0, 1.0);
   const rFresnel = pow(float(1.0).sub(rNdotV), float(2.0));
-  goldRibbonMat.emissiveNode = color(0xc9963e).mul(0.32).add(color(0xfff1c4).mul(rFresnel).mul(0.38));
+  goldRibbonMat.emissiveNode = color(0xc9963e).mul(0.14).add(color(0xfff1c4).mul(rFresnel).mul(0.38));
   goldRibbonMat.opacityNode = uRibbonFade;
 
   const lidTrimMat = new THREE.MeshStandardNodeMaterial({
@@ -346,7 +373,7 @@ export function createArrivalGiftBox(
     transparent: true,
     depthWrite: true,
   });
-  lidTrimMat.emissiveNode = color(0xc9963e).mul(0.32).add(color(0xfff1c4).mul(rFresnel).mul(0.38));
+  lidTrimMat.emissiveNode = color(0xc9963e).mul(0.14).add(color(0xfff1c4).mul(rFresnel).mul(0.38));
   lidTrimMat.opacityNode = uLidFade;
 
   disposables.push(velvetMat, lidVelvetMat, interiorMat, goldRibbonMat, lidTrimMat);
@@ -411,8 +438,8 @@ export function createArrivalGiftBox(
   innerGlowMesh.position.set(0, 0.14, 0);
   disposables.push(innerGlowGeo, innerGlowMat);
 
-  const ribbonV1Geo = new THREE.BoxGeometry(0.17, H + 0.008, D + 0.022);
-  const ribbonV2Geo = new THREE.BoxGeometry(W + 0.022, H + 0.008, 0.17);
+  const ribbonV1Geo = new RoundedBoxGeometry(0.17, H + 0.008, D + 0.022, 2, 0.01);
+  const ribbonV2Geo = new RoundedBoxGeometry(W + 0.022, H + 0.008, 0.17, 2, 0.01);
   disposables.push(ribbonV1Geo, ribbonV2Geo);
   const ribbonBase1 = new THREE.Mesh(ribbonV1Geo, goldRibbonMat);
   ribbonBase1.position.set(0, H / 2, 0);
@@ -454,10 +481,10 @@ export function createArrivalGiftBox(
   lidBody.position.set(0, 0, lidD / 2);
   lidPivot.add(lidBody);
 
-  const lidGeo = new THREE.BoxGeometry(lidW, lidH, lidD);
-  const lidTrimGeo = new THREE.BoxGeometry(lidW + 0.016, 0.032, lidD + 0.016);
-  const lidRib1Geo = new THREE.BoxGeometry(0.175, lidH + 0.014, lidD + 0.018);
-  const lidRib2Geo = new THREE.BoxGeometry(lidW + 0.018, lidH + 0.014, 0.175);
+  const lidGeo = new RoundedBoxGeometry(lidW, lidH, lidD, 3, 0.022);
+  const lidTrimGeo = new RoundedBoxGeometry(lidW + 0.016, 0.032, lidD + 0.016, 2, 0.01);
+  const lidRib1Geo = new RoundedBoxGeometry(0.175, lidH + 0.014, lidD + 0.018, 2, 0.012);
+  const lidRib2Geo = new RoundedBoxGeometry(lidW + 0.018, lidH + 0.014, 0.175, 2, 0.012);
   disposables.push(lidGeo, lidTrimGeo, lidRib1Geo, lidRib2Geo);
 
   const lidMesh = new THREE.Mesh(lidGeo, lidVelvetMat);
@@ -472,17 +499,16 @@ export function createArrivalGiftBox(
   const bowGroup = new THREE.Group();
   bowGroup.position.set(0, lidH + 0.01, 0);
 
-  const loopGeo = new THREE.TorusGeometry(0.17, 0.048, 12, 24);
+  const loopGeo = createBowLoop();
   const knotGeo = new THREE.SphereGeometry(0.088, 14, 12);
   const tailGeo = new THREE.BoxGeometry(0.11, 0.016, 0.42);
   disposables.push(loopGeo, knotGeo, tailGeo);
 
-  for (let i = 0; i < 4; i++) {
-    const ang = (i * Math.PI) / 2 + Math.PI / 4;
+  for (let i = 0; i < 6; i++) {
     const loop = new THREE.Mesh(loopGeo, goldRibbonMat);
-    loop.scale.set(1.28, 0.72, 0.62);
-    loop.position.set(Math.cos(ang) * 0.17, 0.12, Math.sin(ang) * 0.17);
-    loop.rotation.set(0.32, -ang + Math.PI / 2, 0.25);
+    const outer = i % 2 === 0;
+    loop.scale.set(outer ? 1.12 : 0.89, outer ? 0.94 : 1.25, 1);
+    loop.rotation.y = (i * Math.PI) / 3 + 0.16;
     bowGroup.add(loop);
   }
   const knot = new THREE.Mesh(knotGeo, goldRibbonMat);
@@ -504,8 +530,9 @@ export function createArrivalGiftBox(
   // 3. Physically Grounded 3D Warm-Ivory Parchment Card Resting in the Snow
   //    + Real Gravity-Drooping 3D Gold Silk Cord from the Bow Down to the Card!
   // =========================================================================
-  const cardW = 1.12;
-  const cardH = 0.74;
+  const cardW = 1.32;
+  const cardH = cardW * 676 / 1024;
+  const cardY = cardH * Math.cos(0.22) * 0.5;
   const cardT = 0.026;
   const cardTex = createParchmentCardTexture(gift, maxAnisotropy);
   disposables.push(cardTex);
@@ -513,7 +540,7 @@ export function createArrivalGiftBox(
   // Strictly LDR unlit parchment shader (luminance <= 0.82 < 0.94 bloom threshold -> zero whiteout, print-crisp text!)
   const cardFrontMat = new THREE.MeshBasicNodeMaterial({
     map: cardTex,
-    color: 0xd8cdb8,
+    color: 0xf9f2e0,
     transparent: true,
     depthWrite: true,
   });
@@ -549,7 +576,7 @@ export function createArrivalGiftBox(
     cardBackMat,
   ]);
   // Firmly planted in the snow with clean visual separation to the right of the crimson velvet box!
-  cardMesh.position.set(1.36, 0.36, 0.48);
+  cardMesh.position.set(1.44, cardY, 0.48);
   cardMesh.rotation.order = 'YXZ';
   cardMesh.rotation.y = -0.22;
   cardMesh.rotation.x = -0.22;
@@ -572,7 +599,7 @@ export function createArrivalGiftBox(
     new THREE.Vector3(0.75, 0.45, 0.57), // natural gravity catenary drooping visibly between box & card
     eyeletInGroup.clone(), // threaded directly into the card's upper-left brass grommet!
   ]);
-  const cordGeo = new THREE.TubeGeometry(cordCurve, 32, 0.0155, 8, false);
+  const cordGeo = new THREE.TubeGeometry(cordCurve, 32, 0.009, 8, false);
   const cordMat = new THREE.MeshStandardNodeMaterial({
     color: 0xe6b858,
     roughness: 0.3,
@@ -626,7 +653,7 @@ export function createArrivalGiftBox(
 
   // Dedicated warm jewel spotlight so the crimson velvet box & golden bow gleam in the 15% dark night
   const boxKeyLight = new THREE.PointLight(0xffe8c2, 3.6, 7.5, 1.35);
-  boxKeyLight.position.set(0.25, 1.65, 1.45);
+  boxKeyLight.position.set(-0.78, 1.88, 1.58);
   group.add(boxKeyLight);
 
   // 6. Soft Snow Contact Shadows under the Gift Box & Resting Parchment Card (grounds them physically in snow!)
@@ -641,11 +668,11 @@ export function createArrivalGiftBox(
     // Elliptical shadow directly under the red velvet gift box (left-center)
     const boxDelta = sUv.sub(vec2(0.36, 0.5)).mul(vec2(3.6, 2.8));
     const boxR = boxDelta.dot(boxDelta).sqrt();
-    const boxShadow = float(1.0).sub(smoothstep(0.18, 1.0, boxR)).mul(0.68);
+    const boxShadow = float(1.0).sub(smoothstep(0.43, 1.0, boxR)).mul(0.86);
     // Elongated soft shadow under the snow-resting parchment card (right side)
-    const cardDelta = sUv.sub(vec2(0.73, 0.52)).mul(vec2(4.2, 4.8));
+    const cardDelta = sUv.sub(vec2(0.76, 0.28)).mul(vec2(4.0, 8.0));
     const cardR = cardDelta.dot(cardDelta).sqrt();
-    const cardShadow = float(1.0).sub(smoothstep(0.15, 1.0, cardR)).mul(0.5);
+    const cardShadow = float(1.0).sub(smoothstep(0.25, 1.0, cardR)).mul(0.75);
     const totalShadow = boxShadow.max(cardShadow.mul(uCardFade)).mul(uBoxFade);
     shadowMat.colorNode = vec4(color(0x07152b), totalShadow);
   }
@@ -709,7 +736,9 @@ export function createArrivalGiftBox(
     .mul(float(1.0).add(uDustBurst.mul(0.55)))
     .mul(float(1.0).sub(dCycle.mul(0.45)));
   const dR = length(uv().sub(0.5).mul(2.0));
-  const dMask = exp(dR.mul(dR).mul(-5.2)).mul(float(1.0).sub(smoothstep(0.62, 1.0, dR)));
+  const ray = uv().sub(0.5).abs();
+  const glint = exp(ray.x.min(ray.y).mul(-43)).mul(exp(dR.mul(-2.8)));
+  const dMask = exp(dR.mul(dR).mul(-15)).add(glint).mul(float(1).sub(smoothstep(0.62, 1, dR)));
   const dEnv = smoothstep(0.0, 0.14, dCycle).mul(float(1.0).sub(smoothstep(0.55, 1.0, dCycle)));
   const dAllow = mix(dAttr.w, float(1.0), smoothstep(0.05, 0.35, uDustBurst));
   const dAlpha = dMask.mul(dEnv).mul(dAllow).mul(uDustActive).mul(mix(float(0.52), float(0.95), uDustBurst));
@@ -780,7 +809,7 @@ export function createArrivalGiftBox(
       ribbonBase2.scale.setScalar(1);
       lidRib1.scale.setScalar(1);
       lidRib2.scale.setScalar(1);
-      cardMesh.position.set(1.36, 0.36, 0.48);
+      cardMesh.position.set(1.44, cardY, 0.48);
       cardMesh.rotation.set(-0.22, -0.22, 0);
 
       const lidLift = 0.022 * breath + Math.abs(idleWiggle) * 0.85 + hoverSmooth * 0.14 + pullSmooth * 0.62;
@@ -790,7 +819,7 @@ export function createArrivalGiftBox(
       uLidFade.value = 1;
       uRibbonFade.value = 1;
       uCardFade.value = 1;
-      uSeamGlow.value = 0.65 + breath * 0.42 + hoverSmooth * 0.55 + pullSmooth * 1.15;
+      uSeamGlow.value = 0.42 + breath * 0.35 + hoverSmooth * 0.55 + pullSmooth * 1.15;
       uBeam.value = Math.max(0, (pullSmooth - 0.18) * 0.68);
       beamMesh.visible = uBeam.value > 0.01;
       seamMesh.visible = true;
@@ -800,7 +829,7 @@ export function createArrivalGiftBox(
       shockRingMesh.visible = false;
       uDustBurst.value = pullSmooth * 0.45;
       uDustActive.value = 1;
-      boxKeyLight.intensity = 3.4 + hoverSmooth * 0.8 + pullSmooth * 1.4;
+      boxKeyLight.intensity = 2.25 + hoverSmooth * 0.8 + pullSmooth * 1.4;
     } else {
       const ribbonUnwrap = unbox ? unbox.ribbonUnwrap : 1;
       const lidOpen = unbox ? unbox.lidOpen : 1;
@@ -856,7 +885,7 @@ export function createArrivalGiftBox(
       snowShadow.visible = boxAlpha > 0.01;
 
       // 4. Parchment card lifts softly on star breeze & fades
-      cardMesh.position.set(1.36, 0.36 + cardFade * 0.55, 0.48);
+      cardMesh.position.set(1.44, cardY + cardFade * 0.55, 0.48);
       cardMesh.rotation.set(-0.22 - cardFade * 0.35, -0.22, cardFade * 0.18);
       const cardAlpha = (1 - cardFade) * fadeVal;
       uCardFade.value = cardAlpha;
@@ -874,7 +903,7 @@ export function createArrivalGiftBox(
       shockRingMesh.scale.setScalar(0.7 + shockwave * 7.8);
       uDustBurst.value = Math.min(1, ribbonUnwrap * 0.5 + boxDissolve * 0.9);
       uDustActive.value = fadeVal;
-      boxKeyLight.intensity = (3.4 + beam * 2.2) * boxAlpha;
+      boxKeyLight.intensity = (2.25 + beam * 2.2) * boxAlpha;
     }
   };
 

@@ -98,7 +98,9 @@ export function mountStarLetterInk(
 
     for (const glyph of glyphs) {
       const ch = glyph.textContent ?? '';
-      const line = glyph.parentElement;
+      // A no-break punctuation pair belongs to its enclosing line, with no extra pause.
+      const parent = glyph.parentElement;
+      const line = parent?.classList.contains('ink-pair') ? parent.parentElement : parent;
       const rect = glyph.getBoundingClientRect();
 
       if (line !== previousLine && previousLine) {

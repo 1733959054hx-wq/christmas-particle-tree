@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { float, pass, screenUV, smoothstep, vec2 } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { BackendKind } from '../types';
@@ -103,7 +103,9 @@ export async function createRendererBundle(
       const passNode = pass(scene, camera);
       const scenePassColor = passNode.getTextureNode('output');
       const bloomNode = bloom(scenePassColor, 0.22, 0.25, 1.04);
-      pipeline.outputNode = scenePassColor.add(bloomNode);
+      const frame = screenUV.sub(0.5).mul(vec2(1.12, 1));
+      const edge = smoothstep(0.065, 0.52, frame.dot(frame));
+      pipeline.outputNode = scenePassColor.add(bloomNode).mul(float(1).sub(edge.mul(0.38)));
 
       renderPipeline = pipeline;
       scenePass = passNode;

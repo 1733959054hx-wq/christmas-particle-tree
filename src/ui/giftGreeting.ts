@@ -37,7 +37,20 @@ export function mountGiftGreeting(root: HTMLElement, gift: GiftParams) {
       ink.className = 'ink-glyph';
       ink.textContent = character;
       ink.setAttribute('aria-hidden', 'true');
-      line.append(ink);
+      // Keep a closing mark with its preceding glyph while each character still animates.
+      const previous = line.lastElementChild;
+      if (previous && /[，。、！？：；”’》）]/u.test(character)) {
+        if (previous.classList.contains('ink-pair')) {
+          previous.append(ink);
+        } else {
+          const pair = document.createElement('span');
+          pair.className = 'ink-pair';
+          pair.append(previous, ink);
+          line.append(pair);
+        }
+      } else {
+        line.append(ink);
+      }
       glyphs.push(ink);
     }
     sheet.append(line);

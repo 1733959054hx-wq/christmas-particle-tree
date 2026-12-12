@@ -9,6 +9,7 @@ import {
   fract,
   length,
   mix,
+  mx_noise_float,
   positionWorld,
   sin,
   smoothstep,
@@ -21,7 +22,7 @@ import {
 } from 'three/tsl';
 import { OPENING_IMPACT_COUNT, SNOW_SURFACE_Y, type OpeningFrameState } from '../core/openingChoreography';
 import type { ForestTheme } from '../core/forestTheme';
-import { createWoodlandTerrain, woodlandHeight } from './woodlandTerrain';
+import { createSnowLighting, createWoodlandTerrain, vergeVisibility, woodlandHeight } from './woodlandTerrain';
 import { createSeededRandom } from './treeGeometry';
 
 interface CottagePlacement {
@@ -126,7 +127,8 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   village3dGroup.visible = activeTheme === 'moonlit-clearing';
   village2dGroup.visible = activeTheme === 'woodland-cabin';
 
-  const terrain = createWoodlandTerrain(theme);
+  const snowLight = createSnowLighting();
+  const terrain = createWoodlandTerrain(snowLight.map);
   village3dGroup.add(terrain.mesh);
 
   const uNearStar = uniform(1);
@@ -144,14 +146,13 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   // =========================================================================
   const mountainTex = loader.load(`${baseUrl}scenes/alpine-mountains.png`);
   mountainTex.colorSpace = THREE.SRGBColorSpace;
-  mountainTex.wrapS = THREE.RepeatWrapping;
+  mountainTex.wrapS = THREE.MirroredRepeatWrapping;
   mountainTex.wrapT = THREE.ClampToEdgeWrapping;
-  mountainTex.repeat.set(2, 1);
   mountainTex.minFilter = THREE.LinearFilter;
   mountainTex.magFilter = THREE.LinearFilter;
   disposables.push(mountainTex);
 
-  const mountainGeo = new THREE.CylinderGeometry(124, 124, 30, 64, 1, true);
+  const mountainGeo = new THREE.CylinderGeometry(124, 124, 36, 64, 1, true);
   const mountainMat = new THREE.MeshBasicNodeMaterial({
     side: THREE.BackSide,
     transparent: true,
@@ -159,17 +160,17 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   });
   {
     const mUv = uv();
-    const mTex = texture(mountainTex, vec2(mUv.x.mul(2.0), mUv.y));
-    const bottomFade = smoothstep(0.0, 0.22, mUv.y);
+    const mTex = texture(mountainTex, vec2(mUv.x.mul(3).add(0.07), mUv.y));
+    const bottomFade = smoothstep(0.12, 0.65, mUv.y);
     const mWave = smoothstep(75.0, 134.0, uWaveRadius);
-    const mBright = mix(float(0.16), float(1.0), mWave.max(uWorldAwake.mul(0.45)).clamp(0.0, 1.0));
-    const fogM = mix(color(0x020714), color(0x0e2240), uWorldAwake);
-    const hazedPeak = mix(mTex.rgb.mul(0.86).mul(mBright), fogM, 0.26);
+    const mBright = mix(float(0.65), float(1.0), mWave.max(uWorldAwake.mul(0.45)).clamp(0.0, 1.0));
+    const fogM = mix(color(0x243e61), color(0x456086), uWorldAwake);
+    const hazedPeak = mix(mTex.rgb.mul(1.48).mul(mBright), fogM, 0.22);
     const mistTint = mix(fogM, hazedPeak, bottomFade);
     mountainMat.colorNode = vec4(mistTint, mTex.a);
   }
   const mountainRing = new THREE.Mesh(mountainGeo, mountainMat);
-  mountainRing.position.set(0, SNOW_SURFACE_Y + 11.2, 0);
+  mountainRing.position.set(0, SNOW_SURFACE_Y + 13.8, 0);
   mountainRing.renderOrder = -2;
   mountainRing.name = '360° Photorealistic Alpine Mountain Ring';
   village3dGroup.add(mountainRing);
@@ -180,7 +181,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   // =========================================================================
   const cottageTex = loader.load(`${baseUrl}scenes/cottages-atlas.png`);
   cottageTex.colorSpace = THREE.SRGBColorSpace;
-  cottageTex.minFilter = THREE.LinearFilter;
+  cottageTex.minFilter = THREE.LinearMipmapLinearFilter;
   cottageTex.magFilter = THREE.LinearFilter;
   disposables.push(cottageTex);
 
@@ -194,45 +195,45 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
     const cUv = uv();
     const cTex = texture(cottageTex, cUv);
     const cellV = fract(cUv.y.mul(2.0));
-    const snowBlend = float(1.0).sub(smoothstep(0.0, 0.14, cellV)).mul(0.32);
     const pDist = positionWorld.xz.length();
-    const cWave = float(1.0).sub(smoothstep(uWaveRadius.sub(14.0), uWaveRadius.add(4.0), pDist));
-    const starNear = exp(distance(positionWorld, uHeroWorld).pow(2).mul(-0.008)).mul(uNearStar).mul(0.3);
-    const cBright = mix(float(0.14), float(1.0), cWave.max(uWorldAwake.mul(0.22)).add(starNear).clamp(0.0, 1.0));
-    const groundedRgb = mix(cTex.rgb, color(0x9bb6d2), snowBlend).mul(cBright);
-    const camDist = distance(positionWorld, cameraPosition);
-    const distFog = smoothstep(48.0, 118.0, camDist).mul(0.62);
-    const fogC = mix(color(0x020714), color(0x0e2240), uWorldAwake);
-    cottageMat.colorNode = vec4(mix(groundedRgb, fogC, distFog), cTex.a);
+    const wake = float(1).sub(smoothstep(uWaveRadius.sub(14), uWaveRadius.add(4), pDist));
+    // Separate warm window panes from moonlit roofs in the atlas's linear colour space.
+    const panes = smoothstep(0.08, 0.45, cTex.r.sub(cTex.b)).mul(smoothstep(0.12, 0.68, cTex.r));
+    const roof = cTex.rgb.mul(vec3(0.28, 0.39, 0.58)).mul(wake.mul(0.55).add(0.45));
+    const windowGlow = cTex.rgb.mul(vec3(1.85, 1.36, 0.86)).mul(wake.mul(0.65).add(0.35));
+    const lit = mix(roof, windowGlow, panes);
+    const base = float(1).sub(smoothstep(0.03, 0.135, cellV));
+    const rooted = mix(lit, color(0x52698d).mul(wake.mul(0.5).add(0.5)), base.mul(0.75));
+    const distFog = smoothstep(35, 102, distance(positionWorld, cameraPosition)).mul(0.76);
+    const haze = mix(color(0x162945), color(0x2e496e), uWorldAwake);
+    cottageMat.colorNode = vec4(mix(rooted, haze, distFog), cTex.a);
   }
   disposables.push(cottageMat);
 
   const poolGeo = new THREE.PlaneGeometry(1, 1);
   poolGeo.rotateX(-Math.PI / 2);
-  const warmPoolMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  {
-    const r = length(uv().sub(0.5).mul(2.0));
-    const glow = exp(r.mul(r).mul(-3.0)).mul(float(1.0).sub(smoothstep(0.64, 1.0, r)));
-    const poolWake = smoothstep(0.15, 0.85, uWorldAwake);
-    warmPoolMat.colorNode = vec4(color(0xffbe68).mul(0.55), glow.mul(0.38).mul(poolWake));
-  }
-  const shadowPoolMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-  });
-  {
-    const r = length(uv().sub(0.5).mul(2.0));
-    const sh = float(1.0).sub(smoothstep(0.22, 1.0, r));
-    shadowPoolMat.colorNode = vec4(color(0x091628), sh.mul(0.28));
-  }
-  disposables.push(poolGeo, warmPoolMat, shadowPoolMat);
+  disposables.push(poolGeo);
 
-  const billboards: Array<{ mesh: THREE.Object3D; x: number; z: number }> = [];
-  const smokeOrigins: Array<{ x: number; y: number; z: number; scale: number }> = [];
+  const billboards: Array<{ mesh: THREE.Mesh; x: number; z: number }> = [];
+  // Chimney tops in the local UVs of each cottage cutout.
+  const chimneys = [
+    [0.48, 0.78], [0.57, 0.66], [0.52, 0.70], [0.64, 0.68],
+    [0.39, 0.66], [0.47, 0.66], [0.65, 0.59], [0.59, 0.68],
+  ];
+  const plumeGeo = new THREE.PlaneGeometry(1, 1);
+  plumeGeo.translate(0, 0.5, 0);
+  const plumeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  {
+    const height = uv().y;
+    const time = uTime.mul(0.17);
+    const swirl = mx_noise_float(vec2(positionWorld.x.mul(0.7), height.mul(3).sub(time)));
+    const axis = uv().x.sub(0.5).sub(height.mul(0.2)).add(swirl.mul(height).mul(0.28));
+    const across = axis.div(height.mul(0.23).add(0.035));
+    const falloff = float(1).sub(smoothstep(0.02, 1, height));
+    const density = exp(across.mul(across).mul(-2.2)).mul(falloff).mul(smoothstep(0, 0.09, height));
+    plumeMat.colorNode = vec4(color(0x9ab6d8), density.mul(0.16).mul(uWorldAwake.mul(0.65).add(0.35)));
+  }
+  disposables.push(plumeGeo, plumeMat);
 
   for (const spec of VILLAGE_COTTAGES) {
     const gy = woodlandHeight(spec.x, spec.z);
@@ -257,35 +258,31 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
     village3dGroup.add(mesh);
     billboards.push({ mesh, x: spec.x, z: spec.z });
 
-    const shadow = new THREE.Mesh(poolGeo, shadowPoolMat);
-    shadow.position.set(spec.x, gy + 0.03, spec.z);
-    shadow.scale.set(spec.size * 0.88, 1, spec.size * 0.62);
-    shadow.renderOrder = -0.9;
-    village3dGroup.add(shadow);
-
-    const warm = new THREE.Mesh(poolGeo, warmPoolMat);
-    warm.position.set(spec.x, gy + 0.05, spec.z);
-    warm.scale.set(spec.size * 1.48, 1, spec.size * 1.24);
-    warm.renderOrder = -0.7;
-    village3dGroup.add(warm);
+    snowLight.shadow(spec.x, spec.z, spec.size * 0.7);
+    snowLight.window(spec.x * 0.87, spec.z * 0.87, spec.size * 0.65);
 
     if (spec.hasSmoke) {
-      smokeOrigins.push({ x: spec.x, y: gy + spec.size * 0.82, z: spec.z, scale: spec.size / 9.0 });
+      const [u, v] = chimneys[spec.style];
+      const plume = new THREE.Mesh(plumeGeo, plumeMat);
+      plume.position.set((u - 0.5) * spec.size, v * spec.size, 0.03);
+      plume.scale.set(spec.size * 0.32, spec.size * 0.39, 1);
+      mesh.add(plume);
     }
   }
 
   // =========================================================================
   // 3. Roadside Framing Spruces + Dense 360° Valley Hillside Spruce Forest
   // =========================================================================
+  const visibility = vergeVisibility();
   const spruceTex = loader.load(`${baseUrl}scenes/foreground-spruce.png`);
   spruceTex.colorSpace = THREE.SRGBColorSpace;
-  spruceTex.minFilter = THREE.LinearFilter;
+  spruceTex.minFilter = THREE.LinearMipmapLinearFilter;
   spruceTex.magFilter = THREE.LinearFilter;
   disposables.push(spruceTex);
 
   const spruceMat = new THREE.MeshBasicNodeMaterial({
     transparent: false,
-    alphaTest: 0.28,
+    alphaTest: 0.44,
     depthWrite: true,
     side: THREE.DoubleSide,
   });
@@ -294,13 +291,20 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
     const pDist = positionWorld.xz.length();
     const sWave = float(1.0).sub(smoothstep(uWaveRadius.sub(14.0), uWaveRadius.add(4.0), pDist));
     const starNear = exp(distance(positionWorld, uHeroWorld).pow(2).mul(-0.008)).mul(uNearStar).mul(0.28);
-    const sBright = mix(float(0.14), float(1.0), sWave.max(uWorldAwake.mul(0.22)).add(starNear).clamp(0.0, 1.0));
+    const sBright = mix(float(0.30), float(0.83), sWave.max(uWorldAwake.mul(0.22)).add(starNear).clamp(0.0, 1.0));
     const camDist = distance(positionWorld, cameraPosition);
-    const distFog = smoothstep(36.0, 102.0, camDist).mul(0.74);
-    const fogS = mix(color(0x020714), color(0x0e2240), uWorldAwake);
-    spruceMat.colorNode = vec4(mix(sTex.rgb.mul(sBright), fogS, distFog), sTex.a);
+    const distFog = smoothstep(28, 96, camDist).mul(0.91);
+    const fogS = mix(color(0x142744), color(0x304d77), uWorldAwake);
+    spruceMat.colorNode = vec4(mix(sTex.rgb.mul(sBright).mul(vec3(0.53, 0.66, 0.81)), fogS, distFog), sTex.a);
   }
-  disposables.push(spruceMat);
+  // Only the four saplings inside the orbit can pass in front of the hero.
+  const vergeMat = spruceMat.clone();
+  vergeMat.transparent = true;
+  vergeMat.depthWrite = false;
+  vergeMat.side = THREE.FrontSide;
+  vergeMat.alphaTest = 0.01;
+  vergeMat.opacityNode = visibility;
+  disposables.push(spruceMat, vergeMat);
 
   const spruceGeo = new THREE.PlaneGeometry(0.75, 1.0);
   spruceGeo.translate(0, 0.5, 0);
@@ -316,7 +320,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
       if (Math.abs(x) < roadClearHalfW) return false;
     }
     // Keep distant center mountain-pass vista open so Alpine peaks show over the far lane
-    if (z < -52 && Math.abs(x) < 6.5) return false;
+    if (z < -52 && Math.abs(x) < 10.5) return false;
     for (const c of VILLAGE_COTTAGES) {
       if (Math.hypot(x - c.x, z - c.z) < c.size * 0.38) return false;
     }
@@ -328,26 +332,30 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
 
   const addSpruce = (x: number, z: number, height: number) => {
     const gy = woodlandHeight(x, z);
-    const mesh = new THREE.Mesh(spruceGeo, spruceMat);
+    const mesh = new THREE.Mesh(spruceGeo, Math.hypot(x, z) < 16 ? vergeMat : spruceMat);
     const flip = random() < 0.5 ? -1 : 1;
-    const widthScale = height * (0.9 + random() * 0.22);
-    mesh.position.set(x, gy - 0.18, z);
+    const widthScale = height * (0.76 + random() * 0.39);
+    // The spruce cutout has 10.8% transparent padding below its lowest branch.
+    mesh.position.set(x, gy - height * 0.128, z);
+    snowLight.shadow(x, z, height * 0.42);
     mesh.scale.set(widthScale * flip, height, 1);
     village3dGroup.add(mesh);
     billboards.push({ mesh, x, z });
   };
 
-  // 2 lush foreground corner framing spruces (inside minDistance 14.8, off-axis from gift box)
-  addSpruce(-9.6, 7.0, 6.4);
-  addSpruce(9.2, 7.2, 5.6);
+  // Stagger the low saplings on either side of the foreground fence.
+  addSpruce(-10.2, 6.55, 6.4);
+  addSpruce(-9.45, 5.1, 2.75);
+  addSpruce(10.1, 6.2, 5.1);
+  addSpruce(11.2, 7.85, 3.05);
 
   // Hero roadside/hillside spruces tucked right between cottages (outside r >= 29.6)
   for (const [hx, hz, hh] of [
-    [-21.2, -21.8, 14.0],
+    [-21.2, -21.8, 11.3],
     [-28.4, -20.2, 14.6],
     [-15.6, -34.2, 12.2],
     [-10.4, -47.2, 10.6],
-    [21.6, -21.2, 10.4],
+    [21.6, -21.2, 8.2],
     [15.6, -33.8, 10.0],
     [10.8, -46.8, 9.2],
   ]) {
@@ -373,7 +381,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
       const x = Math.sin(a) * r;
       const z = Math.cos(a) * r;
       if (!isClearForSpruce(x, z)) continue;
-      let h = ring.hMin + random() * (ring.hMax - ring.hMin);
+      let h = (ring.hMin + random() * (ring.hMax - ring.hMin)) * (0.62 + random() * 0.38);
       if (x > 5 && z < -12 && r < 48) {
         h = Math.min(h, 7.2 + random() * 2.2);
       }
@@ -384,16 +392,26 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   // =========================================================================
   // 4. 14 Slim Metallic Vintage Wrought-Iron Streetlamps Along Both Curbs
   // =========================================================================
-  const ironMat = new THREE.MeshStandardMaterial({
+  const ironMat = new THREE.MeshStandardNodeMaterial({
     color: 0x16202e,
     roughness: 0.45,
     metalness: 0.72,
   });
-  const postGeo = new THREE.CylinderGeometry(0.032, 0.068, 2.55, 8);
-  const collarGeo = new THREE.CylinderGeometry(0.09, 0.06, 0.14, 8);
-  const headGeo = new THREE.CylinderGeometry(0.16, 0.1, 0.34, 6);
-  const capGeo = new THREE.ConeGeometry(0.24, 0.18, 6);
-  const finialGeo = new THREE.ConeGeometry(0.03, 0.16, 6);
+  ironMat.transparent = true;
+  ironMat.depthWrite = false;
+  ironMat.opacityNode = visibility;
+  const postProfile = [
+    [0.15, -0.07], [0.15, 0.1], [0.115, 0.13], [0.103, 0.33], [0.068, 0.39],
+    [0.06, 0.43], [0.047, 0.46], [0.035, 2.33], [0.061, 2.36], [0.061, 2.42],
+    [0.045, 2.44], [0.076, 2.53], [0.136, 2.59], [0.136, 2.62],
+  ];
+  const postGeo = new THREE.LatheGeometry(postProfile.map(([r, y]) => new THREE.Vector2(r, y)), 10);
+  const headGeo = new THREE.CylinderGeometry(0.185, 0.12, 0.36, 6);
+  const capGeo = new THREE.LatheGeometry([
+    new THREE.Vector2(0.22, 2.95), new THREE.Vector2(0.25, 2.99),
+    new THREE.Vector2(0.085, 3.10), new THREE.Vector2(0.035, 3.17),
+    new THREE.Vector2(0.045, 3.22), new THREE.Vector2(0, 3.29),
+  ], 6);
   const lampHaloMat = new THREE.SpriteNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -402,28 +420,11 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   {
     const r = length(uv().sub(0.5).mul(2.0));
     const halo = exp(r.mul(r).mul(-4.2)).mul(float(1.0).sub(smoothstep(0.62, 1.0, r)));
-    lampHaloMat.colorNode = vec4(color(0xffc978).mul(0.82), halo.mul(0.46));
+    lampHaloMat.colorNode = vec4(color(0xffc978).mul(0.82), halo.mul(uWorldAwake.mul(0.25).add(0.24)).mul(visibility));
   }
-  const lampPoolMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  {
-    const lr = length(uv().sub(0.5).mul(2.0));
-    const lglow = exp(lr.mul(lr).mul(-3.0)).mul(float(1.0).sub(smoothstep(0.64, 1.0, lr)));
-    lampPoolMat.colorNode = vec4(color(0xffbe68).mul(0.58), lglow.mul(0.4));
-  }
-  disposables.push(ironMat, postGeo, collarGeo, headGeo, capGeo, finialGeo, lampHaloMat, lampPoolMat);
+  disposables.push(ironMat, postGeo, headGeo, capGeo, lampHaloMat);
 
-  const lampNodes: Array<{
-    r: number;
-    x: number;
-    z: number;
-    bulbMat: THREE.MeshStandardMaterial;
-    halo: THREE.Sprite;
-    pool: THREE.Mesh;
-  }> = [];
+  const lampNodes: Array<{ r: number; bulbMat: THREE.MeshStandardNodeMaterial; halo: THREE.Sprite }> = [];
 
   for (const l of STREETLAMPS) {
     const gy = woodlandHeight(l.x, l.z);
@@ -431,66 +432,49 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
     lg.position.set(l.x, gy, l.z);
     lg.scale.setScalar(l.scale);
 
-    const post = new THREE.Mesh(postGeo, ironMat);
-    post.position.y = 1.275;
-    lg.add(post);
-
-    const collar = new THREE.Mesh(collarGeo, ironMat);
-    collar.position.y = 2.55;
-    lg.add(collar);
-
-    const perBulbMat = new THREE.MeshStandardMaterial({
+    lg.add(new THREE.Mesh(postGeo, ironMat), new THREE.Mesh(capGeo, ironMat));
+    const perBulbMat = new THREE.MeshStandardNodeMaterial({
       color: 0x162234,
       emissive: 0xffc668,
       emissiveIntensity: 0,
       roughness: 0.25,
     });
+    perBulbMat.transparent = true;
+    perBulbMat.depthWrite = false;
+    perBulbMat.opacityNode = visibility;
     disposables.push(perBulbMat);
 
     const bulb = new THREE.Mesh(headGeo, perBulbMat);
     bulb.position.y = 2.78;
     lg.add(bulb);
 
-    const cap = new THREE.Mesh(capGeo, ironMat);
-    cap.position.y = 3.04;
-    lg.add(cap);
-
-    const finial = new THREE.Mesh(finialGeo, ironMat);
-    finial.position.y = 3.2;
-    lg.add(finial);
-
     const halo = new THREE.Sprite(lampHaloMat);
     halo.position.y = 2.78;
     halo.scale.set(0.01, 0.01, 1);
-    halo.visible = false;
     halo.renderOrder = 0.3;
     lg.add(halo);
     disposables.push(halo.geometry);
 
-    const pool = new THREE.Mesh(poolGeo, lampPoolMat);
-    pool.position.y = 0.05;
-    pool.scale.set(0.01, 1, 0.01);
-    pool.visible = false;
-    pool.renderOrder = -0.8;
-    lg.add(pool);
-
+    snowLight.lamp(l.x, l.z, 4.2 * l.scale);
+    snowLight.shadow(l.x, l.z, 0.7);
     village3dGroup.add(lg);
-    lampNodes.push({ r: Math.hypot(l.x, l.z), x: l.x, z: l.z, bulbMat: perBulbMat, halo, pool });
+    lampNodes.push({ r: Math.hypot(l.x, l.z), bulbMat: perBulbMat, halo });
   }
 
   // =========================================================================
   // 5. Lengthwise Snow-Dusted Rustic Split-Rail Wooden Fences Along Both Curbs
   // =========================================================================
-  const woodMat = new THREE.MeshStandardMaterial({
-    color: 0x5c3e2c,
+  const woodMat = new THREE.MeshStandardNodeMaterial({
+    color: 0x392c2d,
     roughness: 0.88,
     metalness: 0.04,
   });
-  const snowCapMat = new THREE.MeshStandardMaterial({
-    color: 0xb8cfe4,
+  const snowCapMat = new THREE.MeshStandardNodeMaterial({
+    color: 0x647d99,
     roughness: 0.72,
     metalness: 0.02,
   });
+  const festoonPoints: number[] = [];
   const fencePostGeo = new THREE.CylinderGeometry(0.065, 0.08, 1.05, 6);
   const postSnowGeo = new THREE.SphereGeometry(0.085, 6, 4);
   const railGeo = new THREE.BoxGeometry(1, 0.08, 0.07);
@@ -524,20 +508,27 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
       const mz = (p0.z + p1.z) * 0.5;
       const dx = p1.x - p0.x;
       const dz = p1.z - p0.z;
-      const len = Math.hypot(dx, dz) + 0.06;
-      const yaw = -Math.atan2(dz, dx);
+      // Small pendant lights between snowy posts. Bake the catenary once for the whole village.
+      for (let j = 0; j < 9; j++) {
+        const t = j / 9;
+        const drop = 0.23 * 4 * t * (1 - t);
+        festoonPoints.push(p0.x + dx * t, p0.y + (p1.y - p0.y) * t + 0.96 - drop, p0.z + dz * t, j * 0.7);
+      }
+      const direction = new THREE.Vector3(dx, p1.y - p0.y, dz);
+      const len = direction.length() + 0.06;
+      const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), direction.normalize());
 
       for (const railH of [0.38, 0.78]) {
         const rail = new THREE.Mesh(railGeo, woodMat);
         rail.position.set(mx, my + railH, mz);
         rail.scale.set(len, 1, 1);
-        rail.rotation.y = yaw;
+        rail.quaternion.copy(rotation);
         village3dGroup.add(rail);
 
         const rSnow = new THREE.Mesh(railSnowGeo, snowCapMat);
         rSnow.position.set(mx, my + railH + 0.055, mz);
         rSnow.scale.set(len * 0.96, 1, 1);
-        rSnow.rotation.y = yaw;
+        rSnow.quaternion.copy(rotation);
         village3dGroup.add(rSnow);
       }
     }
@@ -554,38 +545,28 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   addFenceLine(21.2, 22.2, 15.2, 34.0, 3);
 
   // =========================================================================
-  // 6. Animated Curling Chimney Smoke Plumes on Hero Cottages
-  // =========================================================================
-  const PUFFS = lowSpec ? 5 : 8;
-  const smokeMat = new THREE.SpriteNodeMaterial({
-    transparent: true,
-    depthWrite: false,
+  // A single batch for all of the fairy lights on both sides of the road.
+  const festoonMat = new THREE.SpriteNodeMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
-  {
-    const r = length(uv().sub(0.5).mul(2.0));
-    const puff = exp(r.mul(r).mul(-3.2)).mul(float(1.0).sub(smoothstep(0.62, 1.0, r)));
-    smokeMat.colorNode = vec4(color(0xa9c3dd), puff.mul(0.16).mul(smoothstep(0.15, 0.85, uWorldAwake)));
-  }
-  disposables.push(smokeMat);
+  const bulb = attribute('festoon', 'vec4');
+  const bulbRadius = length(uv().sub(0.5).mul(2));
+  const bulbR2 = bulbRadius.mul(bulbRadius);
+  const filament = exp(bulbR2.mul(-32)).mul(4).add(exp(bulbR2.mul(-4)).mul(0.38));
+  const ignition = smoothstep(bulb.xz.length().sub(6), bulb.xz.length().add(4), uWaveRadius);
+  const flicker = sin(uTime.mul(1.9).add(bulb.w)).mul(0.08).add(0.92);
+  festoonMat.positionNode = bulb.xyz;
+  festoonMat.scaleNode = float(0.29);
+  festoonMat.colorNode = vec4(color(0xffbd63).mul(filament).mul(flicker), ignition);
+  const lights = new THREE.Sprite(festoonMat);
+  lights.geometry = lights.geometry.clone();
+  lights.geometry.setAttribute('festoon', new THREE.InstancedBufferAttribute(new Float32Array(festoonPoints), 4));
+  lights.count = festoonPoints.length / 4;
+  lights.frustumCulled = false;
+  village3dGroup.add(lights);
+  disposables.push(festoonMat, lights.geometry);
 
-  const smokeSprites: Array<{
-    sprite: THREE.Sprite;
-    origin: { x: number; y: number; z: number; scale: number };
-    offset: number;
-  }> = [];
-  for (let c = 0; c < smokeOrigins.length; c++) {
-    const origin = smokeOrigins[c];
-    for (let i = 0; i < PUFFS; i++) {
-      const sprite = new THREE.Sprite(smokeMat);
-      sprite.renderOrder = 0.2;
-      village3dGroup.add(sprite);
-      disposables.push(sprite.geometry);
-      smokeSprites.push({ sprite, origin, offset: (i + c * 0.37) / PUFFS });
-    }
-  }
-
-  // =========================================================================
-  // 6B. 2D Cinema Masterplate 2.5D FX Stage (village2dGroup)
+  // 6. 2D Cinema Masterplate 2.5D FX Stage (village2dGroup)
   // =========================================================================
   const uPlateBlend2d = uniform(0);
   const catcherGeo2d = new THREE.PlaneGeometry(42, 42, 1, 1);
@@ -729,7 +710,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
     moteBase[o] = -8 + random() * 16;
     moteBase[o + 1] = SNOW_SURFACE_Y + 0.35 + random() * 8.0;
     moteBase[o + 2] = -2 + random() * 12;
-    moteBase[o + 3] = 0.08 + random() * 0.13;
+    moteBase[o + 3] = 0.04 + random() * 0.08;
 
     moteMotion[o] = 0.4 + random() * 0.85;
     moteMotion[o + 1] = random() * Math.PI * 2;
@@ -811,16 +792,9 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
         for (let i = 0; i < lampNodes.length; i++) {
           const ln = lampNodes[i];
           const on = THREE.MathUtils.smoothstep(waveRadius, ln.r - 4, ln.r + 10);
-          ln.bulbMat.emissiveIntensity = on * 1.65;
-          ln.bulbMat.color.setHex(on > 0.04 ? 0xfff0c0 : 0x162234);
-          ln.halo.visible = on > 0.01;
-          ln.pool.visible = on > 0.01;
-          if (ln.halo.visible) {
-            const hs = 2.5 * (0.35 + on * 0.65);
-            ln.halo.scale.set(hs, hs, 1);
-            const ps = 6.4 * (0.35 + on * 0.65);
-            ln.pool.scale.set(ps, 1, ps);
-          }
+          ln.bulbMat.emissiveIntensity = 0.75 + on * 1.55;
+          const size = 2.2 + on * 1.35;
+          ln.halo.scale.set(size, size, 1);
         }
 
         if (activeCamera) {
@@ -831,19 +805,6 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
           }
         }
 
-        for (let i = 0; i < smokeSprites.length; i++) {
-          const s = smokeSprites[i];
-          const phase = ((elapsed * 0.2 + s.offset) % 1 + 1) % 1;
-          const sway = Math.sin(elapsed * 1.05 + i * 0.8) * (0.15 + phase * 0.45);
-          const rise = phase * 4.8 * s.origin.scale;
-          const scale = (0.32 + phase * 1.25) * s.origin.scale;
-          s.sprite.position.set(
-            s.origin.x + phase * 1.1 + sway,
-            s.origin.y + rise,
-            s.origin.z + Math.cos(elapsed * 0.75 + i) * 0.15 * phase
-          );
-          s.sprite.scale.set(scale, scale * 0.88, 1);
-        }
         return;
       }
 

@@ -81,28 +81,35 @@ export function createChristmasBackground(
   const ray = point.xyz.div(point.w).sub(eye).normalize();
   const elev = ray.y;
 
+  // Keep the horizon luminous enough to separate the alpine ridges even before the lights come on.
+  const twilight = mix(float(0.56), float(1), uWorldAwake);
   const skyGrad = mix(
-    color(0x0e2240),
-    mix(color(0x061329), color(0x020714), smoothstep(0.16, 0.72, elev)),
-    smoothstep(-0.02, 0.24, elev)
-  ).mul(mix(float(0.28), float(1.0), uWorldAwake));
+    color(0x536c97),
+    mix(color(0x142547), color(0x040820), smoothstep(0.11, 0.42, elev)),
+    smoothstep(-0.045, 0.27, elev)
+  ).mul(twilight);
 
-  const auU = ray.x.mul(1.8).add(ray.z.mul(0.9));
-  const auV = elev.sub(0.24).add(ray.x.mul(0.22));
-  const auWarp = auV.add(mx_noise_float(vec3(auU.mul(1.6), starTime.mul(0.015), ray.z.mul(1.6))).mul(0.09));
-  const ribbon1 = exp(auWarp.sub(0.05).pow(2).mul(-52.0));
-  const ribbon2 = exp(auWarp.add(0.09).pow(2).mul(-68.0)).mul(0.75);
-  const auCurtain = mx_noise_float(vec3(auU.mul(3.2), elev.mul(6.0).sub(starTime.mul(0.02)), ray.z.mul(3.2)))
-    .mul(0.5)
-    .add(0.5)
-    .clamp(0.0, 1.0);
-  const auFade = smoothstep(0.06, 0.28, elev).mul(float(1.0).sub(smoothstep(0.45, 0.85, elev)));
-  const auroraCol = mix(color(0x278e82), color(0x52c2a4), auCurtain);
-  const skyWithAurora = skyGrad.add(
-    auroraCol
-      .mul(ribbon1.add(ribbon2).mul(auCurtain).mul(auFade).mul(0.135).clamp(0.0, 0.14))
-      .mul(mix(float(0.24), float(1.0), uWorldAwake))
-  );
+  // A folded, wind-driven veil. Its fine vertical striations move more slowly than the snow.
+  const along = ray.x.mul(2.4).add(ray.z.mul(1.3));
+  const folds = mx_noise_float(vec2(along.mul(1.35), ray.z.add(starTime.mul(0.024))));
+  const curtain = elev.sub(0.243).sub(ray.x.mul(0.15)).add(folds.mul(0.07));
+  const streak = mx_noise_float(vec2(along.mul(14).sub(starTime.mul(0.075)), elev.mul(1.8)));
+  const veil = exp(curtain.mul(curtain).mul(-72))
+    .mul(smoothstep(-0.046, 0.06, curtain))
+    .mul(smoothstep(0.1, 0.29, elev))
+    .mul(streak.mul(0.28).add(0.72));
+  const auroraCol = mix(color(0x43cabb), color(0x6d74cb), smoothstep(0.01, 0.18, curtain));
+  const skyWithAurora = skyGrad.add(auroraCol.mul(veil).mul(twilight).mul(0.13));
+
+  // Two offset angular discs keep a slim crescent round at every aspect ratio and orbit angle.
+  const moon = vec3(-0.362, 0.261, -1).normalize();
+  const lunarDistance = length(ray.sub(moon));
+  const earthshine = length(ray.sub(vec3(-0.353, 0.266, -1).normalize()));
+  const disc = float(1).sub(smoothstep(0.0175, 0.019, lunarDistance));
+  const sunlit = disc.mul(smoothstep(0.017, 0.0185, earthshine));
+  const halo = exp(lunarDistance.mul(-15)).mul(0.09)
+    .add(exp(lunarDistance.mul(-61)).mul(0.18));
+  const moonlight = color(0xb5d9ff).mul(halo).add(color(0xffefd1).mul(sunlit).mul(1.35));
 
   const dome = vec2(ray.x, ray.z).div(elev.max(0.0).add(0.58));
   const starLayer = (cells: number, threshold: number, sharpness: number, bright: boolean) => {
@@ -126,15 +133,15 @@ export function createChristmasBackground(
   };
 
   const skyMask = smoothstep(0.02, 0.2, elev);
-  const starDust = starLayer(88, 0.92, 165, false);
-  const starBright = starLayer(28, 0.968, 60, true);
+  const starDust = starLayer(79, 0.939, 140, false);
+  const starBright = starLayer(24, 0.976, 66, true);
   // Stars stay crisp & sparkling even in the 15% dark midnight opening!
   const stars = starDust
     .mul(color(0xd4e4ff))
     .add(starBright.mul(color(0xfff3df)))
     .mul(skyMask)
     .mul(mix(float(0.92), float(1.0), uWorldAwake));
-  const sky3D = skyWithAurora.add(stars).add(color(0xffd79b).mul(uFlash.mul(0.07)));
+  const sky3D = skyWithAurora.add(stars.mul(float(1).sub(disc))).add(moonlight).add(color(0xffd79b).mul(uFlash.mul(0.07)));
 
   // --- 2D Cinema Masterplate with Starry-Sky Preservation & Radial Awakening Wave ---
   const wideScale = vec2(float(1.0), float(PLATE_ASPECT).div(uAspect));

@@ -91,8 +91,17 @@ export function createSceneBundle(
   let letterProgress = 0;
   let framedDistance = initialZ;
   const viewDirection = new THREE.Vector3();
-  const shiftDir = new THREE.Vector3(-1, 0, 0);
-  let hasShiftDir = false;
+  // Place the tree along the current camera's left axis, including after an orbit or pinch.
+  const positionStage = () => {
+    const aspect = camera.aspect;
+    const distance = camera.position.distanceTo(controls.target);
+    const halfWidth = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * aspect;
+    const shift = THREE.MathUtils.lerp(0.32, 0.245, THREE.MathUtils.smoothstep(aspect, 1.1, 1.9));
+    const offset = aspect < 0.85 ? 0 : letterProgress * Math.min(halfWidth * shift, 5.5);
+    const azimuth = controls.getAzimuthalAngle();
+    stageGroup.position.set(-Math.cos(azimuth) * offset, 0, Math.sin(azimuth) * offset);
+    treeWarmLight.position.set(stageGroup.position.x, -1.4, stageGroup.position.z + 2.4);
+  };
 
   const updateFraming = (adjustDistance: boolean, updateOrbit = false): void => {
     const aspect = viewportWidth / viewportHeight;
@@ -111,27 +120,8 @@ export function createSceneBundle(
     framedDistance = wantedDistance;
     camera.aspect = aspect;
 
-    // Shift ONLY the Christmas tree stageGroup to screen-left so 3D & 2D backgrounds stay stationary!
-    if (letterProgress <= 1e-4) {
-      hasShiftDir = false;
-      stageGroup.position.set(0, 0, 0);
-    } else {
-      if (!hasShiftDir) {
-        const fx = controls.target.x - camera.position.x;
-        const fz = controls.target.z - camera.position.z;
-        const len = Math.hypot(fx, fz);
-        if (len > 1e-4) {
-          shiftDir.set(fz / len, 0, -fx / len);
-        } else {
-          shiftDir.set(-1, 0, 0);
-        }
-        hasShiftDir = true;
-      }
-      const halfW = wantedDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * aspect;
-      const shiftMag = aspect >= 1.2 ? Math.min(3.5, halfW * 0.185) * letterProgress : 0;
-      stageGroup.position.set(shiftDir.x * shiftMag, 0, shiftDir.z * shiftMag);
-    }
-    treeWarmLight.position.set(stageGroup.position.x, -1.4, stageGroup.position.z + 2.4);
+    camera.updateProjectionMatrix();
+    positionStage();
   };
 
   const frameGift = (progress: number): void => {
@@ -204,6 +194,7 @@ export function createSceneBundle(
     autoSpinAngle += dt * yawSpeed;
     stageGroup.rotation.y = autoSpinAngle;
     controls.update();
+    positionStage();
   };
 
   const dispose = (): void => {
@@ -268,7 +259,6 @@ export function createSceneBundle(
       yawSpeed = 0.13;
       stageGroup.rotation.y = 0;
       stageGroup.position.set(0, 0, 0);
-      hasShiftDir = false;
       treeWarmLight.position.set(0, -1.4, 2.4);
     },
     updateCameraRig,

@@ -67,22 +67,21 @@ body,
 
 .gift-letter {
   position: fixed;
-  top: 29.5%;
-  right: max(3vw, env(safe-area-inset-right));
+  --letter-center: 33vh;
+  top: 0;
+  right: max(5vw, env(safe-area-inset-right));
   z-index: 3;
-  width: min(30vw, 460px);
-  max-height: 62vh;
-  max-height: 62dvh;
-  transform: translateY(-50%);
-  overflow: hidden;
+  width: min(32vw, 500px);
+  transform: translateY(max(3vh, env(safe-area-inset-top), calc(var(--letter-center) - 50%)));
+  pointer-events: none;
   visibility: hidden;
   font-family: "Sacramento", "Snow Letter Kai", "Kaiti SC", STKaiti, KaiTi, serif;
   font-weight: 400;
   color: var(--letter-body, #fff4df);
   text-shadow:
     0 1px 3px #061121,
-    0 0 12px var(--letter-glow, rgba(245, 210, 140, 0.52)),
-    0 0 24px var(--letter-glow-soft, rgba(245, 210, 140, 0.22));
+    0 1px 6px #061121,
+    0 0 14px var(--letter-glow-soft, rgba(245, 210, 140, 0.22));
 }
 
 .gift-letter[data-letter-font="romantic"] {
@@ -109,29 +108,27 @@ body,
 
 .gift-letter.is-writing { visibility: visible; }
 .gift-letter-sheet { position: relative; padding: 4px 12px 6px 10px; }
-/* Borderless deep-night halo so fireworks & bloom never wash out the handwriting */
+/* Let the dimming fall off well beyond the handwriting, without a rectangular edge. */
 .gift-letter-sheet::before {
   content: "";
   position: absolute;
-  inset: -8% -10% -12% -10%;
+  inset: -40% -36% -40% -32%;
   z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 78% 76% at 54% 52%,
-    rgba(3, 8, 20, 0.62) 0%,
-    rgba(3, 8, 20, 0.42) 52%,
-    rgba(3, 8, 20, 0) 100%
-  );
+  background: radial-gradient(ellipse closest-side, #030c22b8, #06112896 52%, transparent 100%);
+  opacity: 0;
+  transition: opacity 1.2s;
 }
+.is-writing .gift-letter-sheet::before { opacity: 1; }
 .gift-letter .star-wish-inline {
   position: static;
   display: block;
+  font-family: inherit;
   width: auto;
   margin: 0 0 clamp(6px, 1.5vh, 16px);
   color: var(--letter-title, #fff0ce);
-  font-size: clamp(30px, 4.1vw, 56px);
+  font-size: clamp(26px, 4.25vw, 60px);
   line-height: 1.15;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   white-space: nowrap;
   transform: none;
   filter: none;
@@ -149,8 +146,8 @@ body,
 .gift-letter[data-letter-font="luxury"] .star-wish-inline {
   font-weight: 500;
   text-transform: uppercase;
-  font-size: clamp(20px, 2.5vw, 34px);
-  letter-spacing: 0.16em;
+  font-size: min(2.2vw, 32px);
+  letter-spacing: 0.075em;
 }
 .gift-letter[data-letter-font="expressive"] .star-wish-inline {
   font-weight: 600;
@@ -158,14 +155,14 @@ body,
   letter-spacing: 0.02em;
 }
 .gift-letter h1, .gift-letter p { margin: 0; font-weight: inherit; text-wrap: pretty; }
-.gift-letter-title { color: var(--letter-title, #fff0ce); font-size: clamp(20px, 2.8vw, 42px); line-height: 1.28; }
+.gift-letter-title { color: var(--letter-title, #fff0ce); font-size: clamp(20px, 2.5vw, 38px); line-height: 1.28; }
 .gift-letter .gift-letter-message { margin-top: clamp(10px, 2.6vh, 24px); font-size: clamp(14px, 1.75vw, 24px); line-height: 1.65; }
 .gift-letter.is-long .gift-letter-message { font-size: clamp(13px, 1.55vw, 21px); line-height: 1.52; }
 .gift-letter .gift-letter-signature {
   margin-top: clamp(10px, 2.2vh, 22px);
   color: var(--letter-sig, #ffe4b8);
   text-align: right;
-  font-size: clamp(18px, 2.15vw, 29px);
+  font-size: clamp(16px, 1.65vw, 24px);
   line-height: 1.38;
   text-shadow:
     0 2px 6px rgba(3, 8, 20, 0.95),
@@ -174,12 +171,13 @@ body,
 }
 .gift-letter[data-letter-font="handwriting"] .gift-letter-signature,
 .gift-letter[data-letter-font="romantic"] .gift-letter-signature {
-  font-size: clamp(22px, 2.55vw, 35px);
+  font-size: clamp(17px, 1.85vw, 26px);
 }
 .gift-letter[data-letter-font="expressive"] .gift-letter-signature {
   font-size: clamp(20px, 2.35vw, 32px);
 }
 .gift-letter .ink-glyph { display: inline-block; white-space: pre; }
+.gift-letter .ink-pair { white-space: nowrap; }
 .gift-letter .has-point-ink .ink-glyph:not(.is-inking) { visibility: hidden; opacity: 0; }
 .gift-letter .has-point-ink .ink-glyph.is-inking { visibility: visible; }
 .gift-ink-canvas {
@@ -190,13 +188,18 @@ body,
   pointer-events: none;
 }
 
+@media (max-aspect-ratio: 4/3) {
+  .gift-letter { width: 36vw; right: 3vw; }
+}
 @media (max-height: 530px) {
-  .gift-letter .star-wish-inline { font-size: clamp(22px, min(4.2vw, 7.2vh), 38px); }
-  .gift-letter[data-letter-font="luxury"] .star-wish-inline { font-size: clamp(16px, min(2.8vw, 5.2vh), 26px); }
+  .gift-letter { --letter-center: 39vh; width: 35vw; right: max(3vw, env(safe-area-inset-right)); }
+  .gift-letter[data-letter-font] .star-wish-inline { font-size: min(4.2vw, 7.2vh, 38px); }
+  .gift-letter[data-letter-font="vintage"] .star-wish-inline { font-size: min(3.5vw, 6.7vh, 33px); }
+  .gift-letter[data-letter-font="luxury"] .star-wish-inline { font-size: min(2.3vw, 5.2vh, 26px); }
   .gift-letter-title { font-size: clamp(18px, min(4vw, 7vh), 34px); }
   .gift-letter .gift-letter-message { font-size: clamp(13px, min(2.3vw, 3.8vh), 19px); line-height: 1.48; }
-  .gift-letter .gift-letter-signature { font-size: clamp(16px, min(2.6vw, 4.4vh), 24px); }
-  .gift-letter.is-long .gift-letter-message { font-size: clamp(12px, min(2.1vw, 3.4vh), 17px); line-height: 1.4; }
+  .gift-letter[data-letter-font] .gift-letter-signature { font-size: clamp(14px, min(2.4vw, 4.2vh), 21px); }
+  .gift-letter.is-long .gift-letter-message { font-size: clamp(12px, min(2.1vw, 3.65vh), 17px); line-height: 1.5; }
 }
 
 #landscape-prompt {
@@ -711,7 +714,22 @@ body,
   }
 }
 
+@media (orientation: landscape) and (max-height: 640px) {
+  .summon-gate {
+    bottom: max(5vh, env(safe-area-inset-bottom));
+    min-height: 36px;
+    font-size: 12px;
+    padding: 6px 14px;
+  }
+  .hud-layer:has(.summon-gate.is-visible) .hud-dock {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gift-letter-sheet::before,
   .hud-layer,
   .hud-dock,
   .toast-banner,

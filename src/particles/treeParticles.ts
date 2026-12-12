@@ -245,15 +245,18 @@ export function createTreeParticles(
     .mul(crownWaveActive)
     .mul(uFormedW);
 
+  // Give the garlands a fine thread and let the individual jewel lights carry the highlights.
+  const fairyBulb = float(1).sub(role.sub(PARTICLE_ROLE.ORNAMENT).abs().min(1)).mul(uFormedW);
   const particleScale = baseSize
+    .mul(float(1).sub(fairyBulb.mul(0.24)))
     .mul(float(0.088 * sizeCompensation).add(uScatterW.mul(0.028)).add(uHeartW.mul(0.016)))
     .mul(
       float(1.0)
-        .add(beatBoost.mul(0.24))
+        .add(beatBoost.mul(0.13))
         .add(starFlag.mul(twinkle).mul(0.32))
         .add(starFlag.mul(uApexFlash).mul(0.65))
         .add(growthEdgeGlow.mul(0.55))
-        .add(crownWaveMask.mul(0.22))
+        .add(crownWaveMask.mul(0.10))
     )
     .mul(growthScaleMask)
     .mul(float(1).sub(topperDust.mul(0.24)));
@@ -368,7 +371,7 @@ export function createTreeParticles(
     .mul(growthScaleMask);
 
   material.colorNode = vec4(
-    blendedRgb.mul(finalHdr),
+    blendedRgb.mul(finalHdr).mul(mix(vec3(1), vec3(1, 0.81, 0.58), uFormedW.mul(isRibbon))),
     shapeMask
       .mul(growthScaleMask)
       .mul(float(1).sub(topperDust.mul(0.57)))
@@ -387,22 +390,22 @@ export function createTreeParticles(
   });
   foliageMaterial.positionNode = posAttr.xyz;
   foliageMaterial.scaleNode = baseSize
-    .mul(float(0.165 * sizeCompensation))
+    .mul(float(0.181 * sizeCompensation))
     .mul(float(1.0).add(beatBoost.mul(0.12)).add(growthEdgeGlow.mul(0.35)))
     .mul(growthScaleMask)
     .mul(uFormedW);
 
   const fMask = exp(r2.mul(r2).mul(-2.8)).mul(smoothstep(float(1.0), float(0.45), r2));
   const isFrost = smoothstep(float(0.18), float(0.35), baseRgb.r);
-  const emeraldRgb = baseRgb.mul(vec3(0.45, 0.36, 0.32)).mul(mix(float(0.76), float(1.12), hNorm));
+  const emeraldRgb = baseRgb.mul(vec3(0.29, 0.195, 0.26)).mul(mix(float(0.76), float(1.12), hNorm));
   const emeraldWarm = emeraldRgb.add(
-    vec3(0.032, 0.026, 0.008).mul(uLit).mul(float(1.0).sub(hNorm.mul(0.5)))
+    vec3(0.005, 0.006, 0.004).mul(uLit).mul(float(1.0).sub(hNorm.mul(0.5)))
   );
-  const frostRgb = vec3(0.55, 0.72, 0.84);
+  const frostRgb = vec3(0.22, 0.38, 0.48);
   const foliageRgb = mix(emeraldWarm, frostRgb, isFrost).add(
     vec3(0.42, 0.34, 0.14).mul(growthEdgeGlow.mul(0.55).add(crownWaveMask.mul(0.28)))
   );
-  const foliageBaseAlpha = densityRatio >= 0.999 ? 0.56 : 0.44;
+  const foliageBaseAlpha = densityRatio >= 0.999 ? 0.68 : 0.54;
   const foliageAlpha = fMask.mul(foliageBaseAlpha).mul(growthScaleMask).mul(uFormedW);
   foliageMaterial.colorNode = vec4(foliageRgb.mul(uLit.clamp(0.4, 1.0)), foliageAlpha);
 

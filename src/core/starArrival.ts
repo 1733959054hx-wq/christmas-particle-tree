@@ -51,18 +51,18 @@ export interface StarArrivalFrame {
 
 // Elevated village-lane entrance vantage gliding gently down the snow tracks to the gift box
 const INTRO_EYE: Readonly<Vec3Tuple> = { x: -1.1, y: 0.65, z: 18.2 };
-const INTRO_TARGET: Readonly<Vec3Tuple> = { x: 0.0, y: -1.85, z: 1.5 };
+const INTRO_TARGET: Readonly<Vec3Tuple> = { x: 0.0, y: -2.55, z: 1.5 };
 const INTRO_FOV = 44.0;
 
 // Hero close-up framing of the grounded crimson gift box & parchment card (3D)
-const WAIT_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -1.65, z: 13.6 };
-const WAIT_TARGET: Readonly<Vec3Tuple> = { x: 0.08, y: -2.9, z: 6.2 };
+const WAIT_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -2.3, z: 12.25 };
+const WAIT_TARGET: Readonly<Vec3Tuple> = { x: 0.16, y: -3.46, z: 6.2 };
 const WAIT_FOV = 42.0;
 
 // Grounded static framing for 2D Cinema Masterplate (zero high-to-low glide over static 2D photo,
 // placing the gift box & card snugly lower on the foreground snow mound without blocking the lane)
-const WAIT_2D_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -1.25, z: 16.8 };
-const WAIT_2D_TARGET: Readonly<Vec3Tuple> = { x: 0.08, y: -2.25, z: 6.2 };
+const WAIT_2D_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -1.92, z: 14.35 };
+const WAIT_2D_TARGET: Readonly<Vec3Tuple> = { x: 0.16, y: -2.92, z: 6.2 };
 const WAIT_2D_FOV = 42.0;
 
 const ARRIVAL_START_EYE: Readonly<Vec3Tuple> = { x: 0.35, y: -0.95, z: 15.6 };
