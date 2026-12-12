@@ -1,6 +1,6 @@
 export const FOREST_THEMES = [
   { id: 'moonlit-clearing', label: '3D 环绕雪村小路', hint: '可 360° 自由旋转' },
-  { id: 'woodland-cabin', label: '2D 电影雪村画卷', hint: '经典精绘 2.5D 视差' },
+  { id: 'woodland-cabin', label: '3D 电影雪村', hint: '暖窗山谷 · 电影镜头' },
 ] as const;
 
 export type ForestTheme = (typeof FOREST_THEMES)[number]['id'];

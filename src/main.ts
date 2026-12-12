@@ -3,7 +3,6 @@ import { AudioEngine } from './audio/audioAnalyzer';
 import type { StarCue } from './audio/starCue';
 import { createChristmasBackground } from './core/background';
 import type { ForestTheme } from './core/forestTheme';
-import { createVillageTextures } from './core/villageTextures';
 import {
   evaluateSpiralPoint,
   evaluateOpeningChoreography,
@@ -65,17 +64,9 @@ export async function bootstrap(
   const canvasHost = document.getElementById('canvas-host');
   if (!appRoot || !canvasHost) throw new Error('Missing #app or #canvas-host container');
 
-  const textures = createVillageTextures();
   const renderer = await createRendererBundle(canvasHost, config.forceWebGL);
   let activeTheme = config.gift.forestTheme;
   const otherTheme = (): ForestTheme => activeTheme === 'moonlit-clearing' ? 'woodland-cabin' : 'moonlit-clearing';
-  if (!(await textures.ready(activeTheme))) {
-    activeTheme = otherTheme();
-    if (!(await textures.ready(activeTheme))) {
-      renderer.dispose();
-      throw new Error('雪村图片加载失败，改用静态祝福。');
-    }
-  }
   const { scene, camera, stageGroup, ...rig } = createSceneBundle(
     renderer.renderer.domElement,
     canvasHost.clientWidth || window.innerWidth,
@@ -87,8 +78,8 @@ export async function bootstrap(
       ? renderer.renderer.getMaxAnisotropy()
       : 4;
   const lowSpecBackdrop = !renderer.isWebGPU || window.matchMedia('(pointer: coarse)').matches;
-  const background = createChristmasBackground(scene, textures.plate, activeTheme);
-  const arrivalForest = createArrivalForest(activeTheme, lowSpecBackdrop, textures);
+  const background = createChristmasBackground(scene, activeTheme);
+  const arrivalForest = createArrivalForest(activeTheme, lowSpecBackdrop);
   rig.setSceneMode(activeTheme);
   const arrivalGiftBox = createArrivalGiftBox(config.gift, maxAnisotropy);
   const giftCraft = createGiftCraftLibrary();
@@ -106,16 +97,6 @@ export async function bootstrap(
   const projectedApex = new THREE.Vector3();
   const projectedTrail = new THREE.Vector3();
   const inkOrigin = new THREE.Vector2();
-  const parallaxVec = new THREE.Vector2();
-  const heroScreenPos = new THREE.Vector3();
-  const bgLighting = {
-    worldAwake: 0,
-    waveProgress: 0,
-    boxSpot: 1,
-    starSpot: 0,
-    heroScreenX: 0.5,
-    heroScreenY: 0.72,
-  };
   let hasInkOrigin = false;
   ceremonyEffects?.resize(canvasHost.clientWidth, canvasHost.clientHeight);
   scene.add(arrivalForest.group, snow.sprite, fireworks.group, santaSleigh.group);
@@ -148,20 +129,15 @@ export async function bootstrap(
   sceneToggle.type = 'button';
   sceneToggle.className = 'icon-btn';
   const syncSceneButton = (): void => {
-    const is2D = activeTheme === 'woodland-cabin';
-    const label = is2D ? '切换至 3D 环绕雪村' : '切换至 2D 电影雪村';
+    const isCinema = activeTheme === 'woodland-cabin';
+    const label = isCinema ? '切换至 3D 环绕雪村' : '切换至 3D 电影雪村';
     sceneToggle.setAttribute('aria-label', label);
     sceneToggle.setAttribute('data-tooltip', label);
-    sceneToggle.setAttribute('aria-pressed', String(is2D));
-    sceneToggle.classList.toggle('is-active', is2D);
+    sceneToggle.setAttribute('aria-pressed', String(isCinema));
+    sceneToggle.classList.toggle('is-active', isCinema);
     sceneToggle.replaceChildren(createSvgIcon('layers', 18));
   };
   syncSceneButton();
-  sceneToggle.disabled = true;
-  void textures.ready(otherTheme()).then((ready) => {
-    sceneToggle.disabled = !ready;
-    if (!ready) sceneToggle.remove();
-  });
   sceneToggle.addEventListener('click', () => {
     sceneToggle.blur();
     activeTheme = otherTheme();
@@ -770,16 +746,6 @@ export async function bootstrap(
     }
 
     const forestTime = unbox ? 0 : arrival ? arrivalTime : null;
-    const plateBlend = !unboxOpened || inUnbox
-      ? 0
-      : arrival
-        ? THREE.MathUtils.smoothstep(arrivalTime, 0.15, 1.35)
-        : 1;
-    if (plateBlend > 0.01) {
-      rig.getParallax(parallaxVec).multiplyScalar(plateBlend);
-    } else {
-      parallaxVec.set(0, 0);
-    }
     // Compute deep-midnight -> moving-starlight -> radial-wave awakening envelope (0 -> 1)
     let worldAwake = 0;
     let lightWaveProgress = 0;
@@ -807,9 +773,7 @@ export async function bootstrap(
       heroWorldPos,
       opening,
       stageGroup,
-      activeCamera,
-      plateBlend,
-      parallaxVec,
+      activeCamera.position,
       worldAwake,
       waveRadius
     );
@@ -865,21 +829,7 @@ export async function bootstrap(
       0.22 + audio.beat * 0.20 + opening.apexFlash * 0.34 + unboxBloomBoost + fireworkBloomFlash
     );
     activeCamera.updateMatrixWorld();
-    heroScreenPos.copy(heroWorldPos).project(activeCamera);
-    bgLighting.worldAwake = worldAwake;
-    bgLighting.waveProgress = lightWaveProgress;
-    bgLighting.boxSpot = !unboxOpened ? 1.0 : inUnbox ? Math.max(0, 1 - (unbox?.boxDissolve ?? 1)) : 0.0;
-    bgLighting.starSpot =
-      unbox && unbox.starVisible
-        ? 0.85
-        : arrival
-          ? 1.0
-          : ceremonyTime >= 0 && ceremonyTime < 1.2
-            ? 1 - ceremonyTime / 1.2
-            : 0.0;
-    bgLighting.heroScreenX = heroScreenPos.x * 0.5 + 0.5;
-    bgLighting.heroScreenY = 0.5 - heroScreenPos.y * 0.5;
-    background.update(dt, activeCamera, plateBlend, parallaxVec, fireworkBloomFlash, bgLighting);
+    background.update(dt, activeCamera, fireworkBloomFlash, worldAwake);
     snow.update(dt, elapsed, false, activeCamera, activeTheme === 'woodland-cabin');
     festiveStage.update(
       dt,

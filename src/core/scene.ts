@@ -17,7 +17,6 @@ export interface SceneBundle {
     unbox?: GiftUnboxFrame | null
   ) => THREE.PerspectiveCamera;
   frameGift: (progress: number) => void;
-  getParallax: (out: THREE.Vector2) => THREE.Vector2;
   resetStageRotation: () => void;
   updateCameraRig: (
     dt: number,
@@ -62,8 +61,9 @@ export function createSceneBundle(
   };
 
   const initialZ = computeIdealDistance(width, height);
-  const camera = new THREE.PerspectiveCamera(44, Math.max(1, width) / Math.max(1, height), 0.1, 220);
-  const arrivalCamera = new THREE.PerspectiveCamera(42, camera.aspect, 0.1, 220);
+  // Leave room behind the far summits even at full zoom out.
+  const camera = new THREE.PerspectiveCamera(44, Math.max(1, width) / Math.max(1, height), 0.1, 320);
+  const arrivalCamera = new THREE.PerspectiveCamera(42, camera.aspect, 0.1, 320);
   const arrivalTarget = new THREE.Vector3();
   camera.position.set(0, 1.05, initialZ);
 
@@ -201,15 +201,6 @@ export function createSceneBundle(
     controls.dispose();
   };
 
-  const getParallax = (out: THREE.Vector2): THREE.Vector2 => {
-    const az = controls.getAzimuthalAngle();
-    const pol = controls.getPolarAngle();
-    return out.set(
-      Math.sin(az) * 0.024,
-      THREE.MathUtils.clamp((pol - Math.PI * 0.485) * 0.2, -0.012, 0.012)
-    );
-  };
-
   const setSceneMode = (theme: ForestTheme): void => {
     activeTheme = theme;
     if (theme === 'woodland-cabin') {
@@ -253,7 +244,6 @@ export function createSceneBundle(
     setWorldLight,
     frameArrival,
     frameGift,
-    getParallax,
     resetStageRotation() {
       autoSpinAngle = 0;
       yawSpeed = 0.13;

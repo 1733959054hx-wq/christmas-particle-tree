@@ -21,7 +21,7 @@ describe('the star arrival & magic gift unbox shot', () => {
     expect(mid.eye.z).toBeLessThan(start.eye.z);
     expect(mid.eye.z).toBeGreaterThan(settled.eye.z);
 
-    // 2D mode skips the high-to-low glide so the box never slides over the static 2D snowbank
+    // Cinema keeps the original fixed opening composition
     const start2d = evaluateGiftUnbox(0, false, 0, undefined, true);
     const settled2d = evaluateGiftUnbox(0, false, APPROACH_DURATION_SEC, undefined, true);
     expect(start2d.eye).toEqual(settled2d.eye);

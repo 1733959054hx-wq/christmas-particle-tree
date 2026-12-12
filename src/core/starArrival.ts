@@ -49,7 +49,7 @@ export interface StarArrivalFrame {
   fov: number;
 }
 
-// Elevated village-lane entrance vantage gliding gently down the snow tracks to the gift box
+// Glide gently down the snowy village lane to the gift box.
 const INTRO_EYE: Readonly<Vec3Tuple> = { x: -1.1, y: 0.65, z: 18.2 };
 const INTRO_TARGET: Readonly<Vec3Tuple> = { x: 0.0, y: -2.55, z: 1.5 };
 const INTRO_FOV = 44.0;
@@ -59,11 +59,10 @@ const WAIT_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -2.3, z: 12.25 };
 const WAIT_TARGET: Readonly<Vec3Tuple> = { x: 0.16, y: -3.46, z: 6.2 };
 const WAIT_FOV = 42.0;
 
-// Grounded static framing for 2D Cinema Masterplate (zero high-to-low glide over static 2D photo,
-// placing the gift box & card snugly lower on the foreground snow mound without blocking the lane)
-const WAIT_2D_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -1.92, z: 14.35 };
-const WAIT_2D_TARGET: Readonly<Vec3Tuple> = { x: 0.16, y: -2.92, z: 6.2 };
-const WAIT_2D_FOV = 42.0;
+// Keep the cinematic opening steady while the orbit mode glides toward the box.
+const WAIT_CINEMA_EYE: Readonly<Vec3Tuple> = { x: 0.0, y: -1.92, z: 14.35 };
+const WAIT_CINEMA_TARGET: Readonly<Vec3Tuple> = { x: 0.16, y: -2.92, z: 6.2 };
+const WAIT_CINEMA_FOV = 42.0;
 
 const ARRIVAL_START_EYE: Readonly<Vec3Tuple> = { x: 0.35, y: -0.95, z: 15.6 };
 const ARRIVAL_START_TARGET: Readonly<Vec3Tuple> = { x: -0.35, y: -1.65, z: 2.8 };
@@ -159,10 +158,10 @@ export function evaluateGiftUnbox(
   opened: boolean,
   waitElapsed = APPROACH_DURATION_SEC,
   startPose?: CameraPose,
-  is2D = false
+  isCinema = false
 ): GiftUnboxFrame {
   if (!opened) {
-    if (is2D) {
+    if (isCinema) {
       return {
         state: 'waiting',
         progress: 0,
@@ -178,9 +177,9 @@ export function evaluateGiftUnbox(
         starVisible: false,
         starPos: { x: GIFT_BOX_POS.x, y: GIFT_BOX_POS.y + 0.45, z: GIFT_BOX_POS.z },
         starSpinBoost: 0,
-        eye: { ...WAIT_2D_EYE },
-        target: { ...WAIT_2D_TARGET },
-        fov: WAIT_2D_FOV,
+        eye: { ...WAIT_CINEMA_EYE },
+        target: { ...WAIT_CINEMA_TARGET },
+        fov: WAIT_CINEMA_FOV,
       };
     }
 
@@ -259,9 +258,9 @@ export function evaluateGiftUnbox(
     starSpinBoost = (1 - (t - UNBOX_HOVER.time) / (UNBOX_DURATION_SEC - UNBOX_HOVER.time)) * 2.2;
   }
 
-  const fromEye = startPose?.eye ?? (is2D ? WAIT_2D_EYE : WAIT_EYE);
-  const fromTarget = startPose?.target ?? (is2D ? WAIT_2D_TARGET : WAIT_TARGET);
-  const fromFov = startPose?.fov ?? (is2D ? WAIT_2D_FOV : WAIT_FOV);
+  const fromEye = startPose?.eye ?? (isCinema ? WAIT_CINEMA_EYE : WAIT_EYE);
+  const fromTarget = startPose?.target ?? (isCinema ? WAIT_CINEMA_TARGET : WAIT_TARGET);
+  const fromFov = startPose?.fov ?? (isCinema ? WAIT_CINEMA_FOV : WAIT_FOV);
   const camGlide = ease(0.42, UNBOX_DURATION_SEC, t);
   const eye: Vec3Tuple = {
     x: mix(fromEye.x, ARRIVAL_START_EYE.x, camGlide),

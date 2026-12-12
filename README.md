@@ -9,7 +9,7 @@
 - **Three.js r187 现代 WebGPU + TSL 管线**：
   - 使用 `WebGPURenderer` + `RenderPipeline` + HDR 分层 `bloom`（阈值 `1.04`，松枝保持深邃祖母绿 LDR 不发白，香槟金丝带、彩灯、树顶星芒选择性触发柔和辉光）。
   - 全部 GPU 存储缓冲采用 `vec4` 打包与只读 PBO 兼容模式。桌面 WebGPU 使用 56,000 颗主粒子和 1,150 片雪花，移动设备或 WebGL 2 使用 20,000 颗主粒子和 700 片雪花。收礼页只计算圣诞树粒子，保留旧祝福链接的星座字段解析。
-  - `SpriteNodeMaterial` 渲染远景细雪 / 中景主雪 / 近景柔焦雪片三档景深的飘雪，粒子随低频阵风摇曳，靠近树体时染上暖光。可切换 360° 环绕雪村与 2D 电影雪村。
+  - `SpriteNodeMaterial` 渲染远景细雪 / 中景主雪 / 近景柔焦雪片三档景深的飘雪，粒子随低频阵风摇曳，靠近树体时染上暖光。可切换 360° 环绕雪村与 3D 电影雪村。
 - **圣诞树开场**：星星落下时的光在雪面扩散，随后沿金色丝带上升，点亮松枝、彩灯和四芒树顶星。
 - **全本地化 MediaPipe 手势互动**：
   - 点击摄像头按钮后才请求授权。移动手掌可转动视角，张开手掌可让暖光沿丝带爬到树顶。
@@ -72,13 +72,17 @@ location / {
 
 4. 在制作台输入正式地址并签发链接。用无痕窗口确认完整链接能播放，直接打开站点首页或 `/index.html` 返回 403。
 
-### 排查雪村缺图
+### 两种雪村镜头
 
-若能看见主树但缺少山脉、木屋或松树，请在浏览器网络面板筛选 `scenes/`，从完整签名链接重新加载。`alpine-mountains.png`、`cottages-atlas.png`、`foreground-spruce.png`、`village-main.jpg` 应返回 200 和匹配的图片类型。403 时检查收礼服务版本、会话 Cookie 和反向代理，404 时检查 `dist/scenes/`。签名服务重启后旧会话会失效，重新打开完整签名链接可获取新会话。仅更新 `dist/` 无法更新服务端的资源规则。
+环绕雪村（`?scene=3d`）可绕树旋转。电影雪村（兼容旧链接 `?scene=2d`）保留固定开场和小幅运镜，并使用更低的山脊、密林和暖色雪地。两者共享实时三维场景。切换时沿用当前开盒、点灯和写信进度。
 
-网络中断、服务器临时错误或图片解码失败时，客户端会重试一次。所选场景无法加载时会使用可用的另一套雪村。两套都无法加载时显示静态祝福。
+木屋、松林、独立山峰和路灯旁的雪人分别由 `alpineChalets.ts`、`alpineSpruce.ts`、`alpinePeaks.ts` 和 `villageSnowman.ts` 生成。炊烟从各屋的烟囱口升起，沿世界坐标中的风向飘散。原图保存在 `public/scenes/` 作为造型参考，两个模式都无需请求这些图片。树木按距离调整枝叶精度，移动设备与 WebGL 2 使用简化的远景。
 
-拿到完整链接的人可以查看并转发。祝福内容采用编码，签名用于防篡改。公网建议使用 HTTPS，并在签发和启动服务时填写同一个 HTTPS 地址。服务器或上游代理的日志应避免记录带签名的完整网址。
+山体采用 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的六块美国山地高程数据（2026-12-12 取用）。3DEP data courtesy of the U.S. Geological Survey. [数据来源和署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。原始高程经过裁剪、归一化和量化，存入 `src/assets/forest/ridges.bin`。场景中各山峰的方位、比例、积雪与月光根据雪村构图调整，不能用于地理测量。
+
+高程已随代码打包，开发、构建和浏览都无需访问地形服务。若需重新提取，运行 `node scripts/bake-alpine-relief.mjs`，或在命令末尾指定含有原始 `{x}-{y}.dem` 文件的本地目录。
+
+### 移动设备与兼容性
 
 iPhone 和 Android 可用触控观赏。3D 优先使用 WebGPU，失败时依次使用 WebGL 2 和静态雪夜画面，收礼链接仍可显示祝福。手机访问时建议使用 HTTPS，摄像头需要授权，音乐在浏览器要求时由首次触碰解锁。手写字形基于 [霞鹜文楷轻便版](https://github.com/lxgw/LxgwWenKai-Lite)，字体授权见 `public/fonts/OFL.txt`。
 
