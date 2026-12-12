@@ -16,6 +16,9 @@ describe('gift delivery authorization', () => {
     let server;
     try {
       await mkdir(join(directory, 'assets'));
+      await mkdir(join(directory, 'scenes'));
+      const scenes = ['alpine-mountains.png', 'cottages-atlas.png', 'foreground-spruce.png', 'village-main.jpg'];
+      for (const name of scenes) await writeFile(join(directory, 'scenes', name), name);
       await writeFile(join(directory, 'index.html'), '<!doctype html><title>Gift</title>');
       await writeFile(join(directory, 'assets', 'gift.js'), 'export const gift = true;');
       server = createGiftServer({ directory, site, publicKey: keys.publicKey });
@@ -70,6 +73,15 @@ describe('gift delivery authorization', () => {
       expect(assets.status).toBe(200);
       expect(await assets.text()).toBe('export const gift = true;');
       expect((await request('/assets/gift.js', { headers, method: 'HEAD' })).headers.get('content-length')).toBe('25');
+      for (const name of scenes) {
+        const path = '/scenes/' + name;
+        expect((await request(path)).status).toBe(403);
+        const image = await request(path, { headers });
+        expect(image.status).toBe(200);
+        expect(image.headers.get('content-type')).toBe(name.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
+        expect(await image.text()).toBe(name);
+      }
+      expect((await request('/scenes/missing.png', { headers })).status).toBe(404);
       expect((await request('/', { headers })).status).toBe(403);
       expect((await request('/studio/', { headers })).status).toBe(403);
     } finally {

@@ -39,24 +39,11 @@ export interface BackgroundLightingState {
  */
 export function createChristmasBackground(
   scene: THREE.Scene,
-  _lowSpec = false,
+  mainTex: THREE.Texture,
   initialTheme: ForestTheme = 'moonlit-clearing'
 ) {
-  const loader = new THREE.TextureLoader();
-  const baseUrl = import.meta.env.BASE_URL;
-
-  const configurePlate = (url: string): THREE.Texture => {
-    const tex = loader.load(url);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-    return tex;
-  };
-
-  const mainTex = configurePlate(`${baseUrl}scenes/village-main.jpg`);
+  mainTex.minFilter = THREE.LinearFilter;
+  mainTex.generateMipmaps = false;
 
   const clipToWorld = uniform(new THREE.Matrix4());
   const eye = uniform(new THREE.Vector3());

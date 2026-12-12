@@ -1,4 +1,4 @@
-export type StarCue = 'unbox' | 'arrival' | 'crest' | 'fall' | 'land' | 'summon' | 'firework' | 'sleigh';
+export type StarCue = 'unbox' | 'arrival' | 'crest' | 'land' | 'summon' | 'firework' | 'sleigh';
 
 const noiseBufferCache = new WeakMap<AudioContext, AudioBuffer>();
 
@@ -149,9 +149,6 @@ export function playStarCue(ctx: AudioContext, output: AudioNode, cue: StarCue, 
     tone(1318.5, 1326, 0.09, 0.88, 0.026, 0.028);
     tone(1568.0, 1578, 0.19, 0.92, 0.022, 0.026);
     tone(1975.5, 1988, 0.30, 1.05, 0.017, 0.024);
-  } else if (cue === 'fall') {
-    tone(1100, 390, 0, 0.90, 0.056);
-    tone(1630, 680, 0.08, 0.76, 0.026);
   } else {
     tone(165, 96, 0, 0.15, 0.045);
     tone(659, 654, 0.012, 0.78, 0.062);

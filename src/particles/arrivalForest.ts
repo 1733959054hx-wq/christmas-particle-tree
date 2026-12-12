@@ -22,6 +22,7 @@ import {
 } from 'three/tsl';
 import { OPENING_IMPACT_COUNT, SNOW_SURFACE_Y, type OpeningFrameState } from '../core/openingChoreography';
 import type { ForestTheme } from '../core/forestTheme';
+import type { VillageTextures } from '../core/villageTextures';
 import { createSnowLighting, createWoodlandTerrain, vergeVisibility, woodlandHeight } from './woodlandTerrain';
 import { createSeededRandom } from './treeGeometry';
 
@@ -117,7 +118,7 @@ const CHIMNEY_SPOTS_2D: ReadonlyArray<{ u: number; v: number; scale: number }> =
   { u: 0.908, v: 0.405, scale: 0.95 },
 ];
 
-export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
+export function createArrivalForest(theme: ForestTheme, lowSpec: boolean, textures: VillageTextures) {
   const group = new THREE.Group();
   const village3dGroup = new THREE.Group();
   const village2dGroup = new THREE.Group();
@@ -137,15 +138,12 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   const uWaveRadius = uniform(0);
   const uHeroWorld = uniform(new THREE.Vector3(-0.48, -3.5, 6.2));
   const random = createSeededRandom(41426);
-  const loader = new THREE.TextureLoader();
-  const baseUrl = import.meta.env.BASE_URL;
   const disposables: Array<{ dispose: () => void }> = [];
 
   // =========================================================================
   // 1. 360° Atmospheric Alpine Mountain Ring (peeking over the valley pass)
   // =========================================================================
-  const mountainTex = loader.load(`${baseUrl}scenes/alpine-mountains.png`);
-  mountainTex.colorSpace = THREE.SRGBColorSpace;
+  const mountainTex = textures.mountain;
   mountainTex.wrapS = THREE.MirroredRepeatWrapping;
   mountainTex.wrapT = THREE.ClampToEdgeWrapping;
   mountainTex.minFilter = THREE.LinearFilter;
@@ -179,8 +177,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   // =========================================================================
   // 2. 20 Perspective-Converging Roadside 3D Y-Billboard Cottages
   // =========================================================================
-  const cottageTex = loader.load(`${baseUrl}scenes/cottages-atlas.png`);
-  cottageTex.colorSpace = THREE.SRGBColorSpace;
+  const cottageTex = textures.cottages;
   cottageTex.minFilter = THREE.LinearMipmapLinearFilter;
   cottageTex.magFilter = THREE.LinearFilter;
   disposables.push(cottageTex);
@@ -274,8 +271,7 @@ export function createArrivalForest(theme: ForestTheme, lowSpec: boolean) {
   // 3. Roadside Framing Spruces + Dense 360° Valley Hillside Spruce Forest
   // =========================================================================
   const visibility = vergeVisibility();
-  const spruceTex = loader.load(`${baseUrl}scenes/foreground-spruce.png`);
-  spruceTex.colorSpace = THREE.SRGBColorSpace;
+  const spruceTex = textures.spruce;
   spruceTex.minFilter = THREE.LinearMipmapLinearFilter;
   spruceTex.magFilter = THREE.LinearFilter;
   disposables.push(spruceTex);

@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { parseAppUrlConfig, sanitizeGiftText } from '../types';
-import { buildTreeGeometryBuffers, PARTICLE_ROLE } from './treeGeometry';
+import { buildFormedTreeBuffers, buildTreeGeometryBuffers, PARTICLE_ROLE } from './treeGeometry';
 import { ZODIAC_MAP, ZODIAC_OPTIONS } from './zodiacData';
 
-describe('treeGeometry — 5-layer tree, nebula, and centered 3D heart', () => {
+describe('treeGeometry — 7-tier tree and legacy layouts', () => {
   const count = 4000;
   const geo = buildTreeGeometryBuffers(count, 20261225);
+
+  it.each([20_000, 56_000])('preserves every tree particle and shimmer phase at %i particles', (size) => {
+    const reference = buildTreeGeometryBuffers(size);
+    const tree = buildFormedTreeBuffers(size);
+    for (const key of ['formed', 'color', 'initialPosition'] as const) {
+      expect(tree[key].every((value, i) => value === reference[key][i])).toBe(true);
+    }
+    expect(tree.initialVelocity.every((value, i) =>
+      value === (i % 4 === 3 ? reference.scatter[i] : 0)
+    )).toBe(true);
+    expect(tree).not.toHaveProperty('scatter');
+    expect(tree).not.toHaveProperty('heart');
+  });
 
   it('packs all attribute buffers strictly as vec4 (count * 4) with finite numbers', () => {
     expect(geo.formed.length).toBe(count * 4);

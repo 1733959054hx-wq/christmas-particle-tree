@@ -19,7 +19,7 @@ const mime = new Map([
   ['.ogg', 'audio/ogg'],
   ['.txt', 'text/plain; charset=utf-8'],
 ]);
-const assetPathPattern = /^\/(?:assets|fonts|mediapipe|textures|audio)(?:\/[a-zA-Z0-9][a-zA-Z0-9._-]*)+$/;
+const assetPathPattern = /^\/(?:assets|fonts|mediapipe|textures|audio|scenes)(?:\/[a-zA-Z0-9][a-zA-Z0-9._-]*)+$/;
 const cookieName = 'christmas_gift_assets';
 const sessionSeconds = 8 * 60 * 60;
 

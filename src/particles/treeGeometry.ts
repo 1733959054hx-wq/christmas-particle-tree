@@ -37,25 +37,29 @@ export function createSeededRandom(seed = 20261225): () => number {
   };
 }
 
-/**
- * Generates vec4-packed particle attribute arrays for:
- * - FORMED: 7-tier fairy-tale drooping pine tree + twin draped garlands & ascending fairy light trails
- *           + warm honey/peach/cream/ruby fairy lights + gifts in the snow + a star traced in warm lights
- * - SCATTER: Fairy-tale wishing galaxy (warm golden core + tilted 4-arm ice/lavender/gold swirl + wish-star dome)
- * - HEART: Vertically centered dual-layer rose-crystal & champagne 3D heart + tilted orbiting golden halo + rising wish sparks
- */
-export function buildTreeGeometryBuffers(
-  count: number,
-  seed = 20261225,
-  zodiacId: ZodiacId = DEFAULT_ZODIAC_ID
-): TreeGeometryBuffers {
+// The original generator interleaved tree, constellation and heart sampling on
+// one random stream. Consume the same draws so every branch and glint stays put.
+export function buildFormedTreeBuffers(count: number, seed = 20261225) {
   const safeCount = Math.max(50, Math.floor(count));
   const rand = createSeededRandom(seed);
-  const zodiac = getZodiacDefinition(zodiacId);
+  const stars = getZodiacDefinition(DEFAULT_ZODIAC_ID).stars;
+  const bodyCount = Math.round(safeCount * 0.84);
+  return sampleTree(safeCount, rand, (i) => {
+    const pick = rand();
+    const cluster = pick < 0.36;
+    const positionDraws = cluster ? 3 : 4;
+    for (let n = 0; n < positionDraws; n++) rand();
+    const phase = rand();
+    const heartDraws = i < bodyCount ? 4 : 3;
+    for (let n = 0; n < heartDraws; n++) rand();
+    if (cluster) return stars[i % stars.length].warm ? 0.93 + phase * 0.07 : 0.68 + phase * 0.22;
+    return pick < 0.66 ? 0.4 + phase * 0.22 : phase * 0.32;
+  });
+}
 
+function sampleTree(safeCount: number, rand: () => number, samplePhase: (i: number) => number) {
   const formed = new Float32Array(safeCount * 4);
-  const scatter = new Float32Array(safeCount * 4);
-  const heart = new Float32Array(safeCount * 4);
+  const initialVelocity = new Float32Array(safeCount * 4);
   const color = new Float32Array(safeCount * 4);
   const initialPosition = new Float32Array(safeCount * 4);
 
@@ -77,12 +81,6 @@ export function buildTreeGeometryBuffers(
   const baseY = -4.55;
   const maxRadius = 3.8;
   const boughTiers = 7;
-
-  // Heart sub-layer budgets (all centered around y = 0.15)
-  const heartBodyCount = Math.round(safeCount * 0.84);
-  const heartHaloCount = Math.round(safeCount * 0.11);
-
-  let heartBodyYSum = 0;
 
   // Helper: computes scalloped 7-tier drooping pine envelope radius at height hNorm [0..1] and polar angle
   const sampleTreeEnvelope = (hNorm: number, angle: number): { radius: number; droop: number } => {
@@ -296,6 +294,31 @@ export function buildTreeGeometryBuffers(
     color[i4 + 1] = g;
     color[i4 + 2] = b;
     color[i4 + 3] = hdrGain;
+    initialVelocity[i4 + 3] = samplePhase(i);
+  }
+  return { count: safeCount, formed, color, initialPosition, initialVelocity, roleCounts };
+}
+
+/** Full legacy layouts for callers that still need morph targets. */
+export function buildTreeGeometryBuffers(
+  count: number,
+  seed = 20261225,
+  zodiacId: ZodiacId = DEFAULT_ZODIAC_ID
+): TreeGeometryBuffers {
+  const safeCount = Math.max(50, Math.floor(count));
+  const rand = createSeededRandom(seed);
+  const zodiac = getZodiacDefinition(zodiacId);
+
+  const scatter = new Float32Array(safeCount * 4);
+  const heart = new Float32Array(safeCount * 4);
+  // Heart sub-layer budgets (all centered around y = 0.15)
+  const heartBodyCount = Math.round(safeCount * 0.84);
+  const heartHaloCount = Math.round(safeCount * 0.11);
+
+  let heartBodyYSum = 0;
+
+  const { formed, color, initialPosition, roleCounts } = sampleTree(safeCount, rand, (i) => {
+    const i4 = i * 4;
 
     // =================================================================
     // SCATTER: Clean, Unmistakable 3D Zodiac Constellation Star-Map (Scorpio default!)
@@ -413,7 +436,8 @@ export function buildTreeGeometryBuffers(
     heart[i4 + 1] = hy;
     heart[i4 + 2] = hz;
     heart[i4 + 3] = 0;
-  }
+    return scatterSeed;
+  });
 
   // Second pass: exact vertical centering correction for the full HEART ensemble & normalized pulsePhase [0..1]
   const targetHeartCenterY = 0.15;

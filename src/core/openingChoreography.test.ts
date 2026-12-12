@@ -40,6 +40,15 @@ describe('openingChoreography — express spiral growth, snow burst & climbing s
     expect(idle.giftPopScale).toBe(1);
   });
 
+  it('keeps both landing cues pending until the end of the fly-in', () => {
+    const impacts = (t: number) => evaluateOpeningChoreography(t, true).ripples.map(r => r.progress);
+    expect(impacts(-2.05)).toEqual([-1, -1]);
+    expect(impacts(-0.001)).toEqual([-1, -1]);
+    expect(impacts(0)).toEqual([0, -1]);
+    expect(impacts(0.119)[1]).toBe(-1);
+    expect(impacts(0.12)[1]).toBe(0);
+  });
+
   it('triggers snow impact ripples at touchdown and ramps snowGlow into the ground halo', () => {
     const waiting = evaluateOpeningChoreography(0, false);
     expect(waiting.snowGlow).toBe(0);

@@ -28,7 +28,7 @@ export interface SummonStarState {
 }
 
 export interface OpeningFrameState {
-  phase: 'waiting' | 'falling' | 'bouncing' | 'spiraling' | 'finale' | 'idle';
+  phase: 'waiting' | 'spiraling' | 'finale' | 'idle';
   /** 0..1 reveal height of the 7-tier tree particles */
   treeGrowth: number;
   /** 0..1 reveal fraction of the persistent golden spiral track */
@@ -37,7 +37,7 @@ export interface OpeningFrameState {
   giftPopScale: number;
   /** 0..1 blend from individual landing pools to the settled ground halo. */
   snowGlow: number;
-  /** 0..1 hero falling/bouncing/spiraling comet star visibility */
+  /** 0..1 hero star visibility */
   heroVisible: boolean;
   heroPos: Vec3Tuple;
   /** 0..1 peak flash when hero star crowns the apex or climbing star arrives */
@@ -52,7 +52,7 @@ export interface OpeningFrameState {
   summonStar: SummonStarState | null;
   /** True for a brief moment when a regular climbing star crowns the apex */
   climbingApexPulse: boolean;
-  /** True once the full 10.0s ceremony has completed */
+  /** True once the tree is fully lit */
   completed: boolean;
 }
 
@@ -161,7 +161,9 @@ export function evaluateOpeningChoreography(
   const ripples: RippleEvent[] = TOUCHDOWNS.map(({ time, x, z }) => ({
     x,
     z,
-    progress: started && t >= time ? Math.min(1, (t - time) / RIPPLE_DURATION_SEC) : -1,
+    // The camera flies in at negative ceremony times. Clamping these to zero
+    // would consume the first landing cue while the star is still airborne.
+    progress: started && elapsedSinceStart >= time ? Math.min(1, (t - time) / RIPPLE_DURATION_SEC) : -1,
   }));
 
   if (!started) {

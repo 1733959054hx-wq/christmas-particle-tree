@@ -3,6 +3,7 @@ import { AudioEngine } from './audio/audioAnalyzer';
 import type { StarCue } from './audio/starCue';
 import { createChristmasBackground } from './core/background';
 import type { ForestTheme } from './core/forestTheme';
+import { createVillageTextures } from './core/villageTextures';
 import {
   evaluateSpiralPoint,
   evaluateOpeningChoreography,
@@ -64,7 +65,17 @@ export async function bootstrap(
   const canvasHost = document.getElementById('canvas-host');
   if (!appRoot || !canvasHost) throw new Error('Missing #app or #canvas-host container');
 
+  const textures = createVillageTextures();
   const renderer = await createRendererBundle(canvasHost, config.forceWebGL);
+  let activeTheme = config.gift.forestTheme;
+  const otherTheme = (): ForestTheme => activeTheme === 'moonlit-clearing' ? 'woodland-cabin' : 'moonlit-clearing';
+  if (!(await textures.ready(activeTheme))) {
+    activeTheme = otherTheme();
+    if (!(await textures.ready(activeTheme))) {
+      renderer.dispose();
+      throw new Error('雪村图片加载失败，改用静态祝福。');
+    }
+  }
   const { scene, camera, stageGroup, ...rig } = createSceneBundle(
     renderer.renderer.domElement,
     canvasHost.clientWidth || window.innerWidth,
@@ -76,9 +87,8 @@ export async function bootstrap(
       ? renderer.renderer.getMaxAnisotropy()
       : 4;
   const lowSpecBackdrop = !renderer.isWebGPU || window.matchMedia('(pointer: coarse)').matches;
-  let activeTheme: ForestTheme = config.gift.forestTheme;
-  const background = createChristmasBackground(scene, lowSpecBackdrop, activeTheme);
-  const arrivalForest = createArrivalForest(activeTheme, lowSpecBackdrop);
+  const background = createChristmasBackground(scene, textures.plate, activeTheme);
+  const arrivalForest = createArrivalForest(activeTheme, lowSpecBackdrop, textures);
   rig.setSceneMode(activeTheme);
   const arrivalGiftBox = createArrivalGiftBox(config.gift, maxAnisotropy);
   const giftCraft = createGiftCraftLibrary();
@@ -147,9 +157,14 @@ export async function bootstrap(
     sceneToggle.replaceChildren(createSvgIcon('layers', 18));
   };
   syncSceneButton();
+  sceneToggle.disabled = true;
+  void textures.ready(otherTheme()).then((ready) => {
+    sceneToggle.disabled = !ready;
+    if (!ready) sceneToggle.remove();
+  });
   sceneToggle.addEventListener('click', () => {
     sceneToggle.blur();
-    activeTheme = activeTheme === 'moonlit-clearing' ? 'woodland-cabin' : 'moonlit-clearing';
+    activeTheme = otherTheme();
     background.setTheme(activeTheme);
     arrivalForest.setTheme(activeTheme);
     rig.setSceneMode(activeTheme);
@@ -182,7 +197,6 @@ export async function bootstrap(
   let triggeredTouchdownBurst = false;
   let playedArrival = false;
   let playedCrest = false;
-  let playedFall = false;
   let sleighTriggered = false;
   let playedSleigh = false;
   let summonGateReleased = false;
@@ -304,7 +318,6 @@ export async function bootstrap(
     triggeredTouchdownBurst = false;
     playedArrival = false;
     playedCrest = false;
-    playedFall = false;
     sleighTriggered = false;
     playedSleigh = false;
     summonGateReleased = false;
@@ -717,17 +730,6 @@ export async function bootstrap(
     ) {
       playedCrest = tryOpeningCue('crest');
     }
-    if (
-      unboxOpened &&
-      audioReady &&
-      !inUnbox &&
-      !arrival &&
-      !playedFall &&
-      opening.phase === 'falling' &&
-      ceremonyTime < 1.05
-    ) {
-      playedFall = tryOpeningCue('fall');
-    }
     for (let i = 0; i < opening.ripples.length; i++) {
       const progress = opening.ripples[i].progress;
       if (unboxOpened && audioReady && !playedLandings[i] && progress >= 0 && progress < 0.26) {
@@ -741,12 +743,11 @@ export async function bootstrap(
     }
 
     const audio = audioEngine.sample(dt);
-    const spinAudioMid = opening.phase === 'falling' || opening.phase === 'bouncing' ? 0 : audio.mid;
     if (hand.lightTree) palmWaveStart = elapsed;
     const waveProgress = (elapsed - palmWaveStart) / 1.65;
     const palmWave = waveProgress <= 1.29 ? waveProgress : -1;
 
-    if (!inUnbox && !arrival) rig.updateCameraRig(dt, spinAudioMid, hand.offset);
+    if (!inUnbox && !arrival) rig.updateCameraRig(dt, audio.mid, hand.offset);
     const activeCamera = rig.frameArrival(arrival, ceremonyTime, unbox);
     lastActiveCamera = activeCamera;
 
