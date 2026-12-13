@@ -35,7 +35,7 @@ export const LETTER_FONT_OPTIONS: readonly LetterFontOption[] = [
     enFontName: 'Sacramento',
     zhFontName: '霞鹜文楷',
     desc: '纤细轻盈的手写英文搭配温柔文楷，像亲手写在明信片上的走心碎碎念。',
-    fontFamily: '"Sacramento", "Snow Letter Kai", "Kaiti SC", STKaiti, KaiTi, serif',
+    fontFamily: '"Sacramento", "Snow Letter Kai", "Snow Letter Kai Extra", "Kaiti SC", STKaiti, KaiTi, serif',
     loadFaces: ['16px "Sacramento"', '16px "Snow Letter Kai"'],
   },
   {

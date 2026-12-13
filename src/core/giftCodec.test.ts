@@ -33,27 +33,26 @@ describe('giftCodec — salted opaque ?g= gift tokens', () => {
     expect(decodeGiftToken('AAAA')).toBeNull();
   });
 
-  it('parses ?g= with highest priority, enforces length limits, and parses ?maker flag', () => {
+  it('parses a custom gift with highest priority', () => {
     const token = encodeGiftToken({
       to: '小星',
       msg: '圣诞快乐',
       from: '你的老友',
       song: 'silent-night',
-      zodiac: 'leo',
+      world: 'lake',
     });
     const cfg = parseAppUrlConfig(`?g=${token}&to=shouldIgnore&maker`);
-    expect(cfg.maker).toBe(true);
+
     expect(cfg.gift.to).toBe('小星');
     expect(cfg.gift.msg).toBe('圣诞快乐');
     expect(cfg.gift.from).toBe('你的老友');
     expect(cfg.gift.song).toBe('silent-night');
-    expect(cfg.gift.zodiac).toBe('leo');
+    expect(cfg.gift.world).toBe('lake');
     expect(cfg.gift.hasCustomParams).toBe(true);
   });
 
-  it('defaults zodiac cleanly to scorpio when omitted', () => {
-    const cfg = parseAppUrlConfig('');
-    expect(cfg.gift.zodiac).toBe('scorpio');
+  it('defaults to the full film without any world field', () => {
+    expect(parseAppUrlConfig('').gift.world).toBe('duet');
   });
 
   it('uses the authorized query payload when a signed link also has a legacy fragment', () => {
@@ -63,22 +62,28 @@ describe('giftCodec — salted opaque ?g= gift tokens', () => {
     expect(gift).toMatchObject({ to: 'Danny', msg: '正式祝福', from: '作者' });
   });
 
-  it('carries the cabin through a studio link and defaults unknown, public and old gifts to the clearing', () => {
-    const home = new URL('https://example.test/');
-    const payload = { to: 'Danny', msg: '', from: '' };
-    const cabin = createGiftLink(home, { ...payload, forestTheme: 'woodland-cabin' });
-    expect(parseAppUrlConfig('', cabin.hash).gift.forestTheme).toBe('woodland-cabin');
-    const old = createGiftLink(home, payload);
-    expect(parseAppUrlConfig('', old.hash).gift.forestTheme).toBe('moonlit-clearing');
-    expect(parseAppUrlConfig('?to=Danny&forestTheme=unknown').gift.forestTheme).toBe('moonlit-clearing');
-    expect(parseAppUrlConfig('?scene=2d').gift.forestTheme).toBe('woodland-cabin');
-    expect(parseAppUrlConfig('?scene=3d').gift.forestTheme).toBe('moonlit-clearing');
-    expect(parseAppUrlConfig('').gift.forestTheme).toBe('moonlit-clearing');
+  it.each(['duet', 'lake', 'hearth'] as const)('seals %s without unsigned overrides', (world) => {
+    const link = createGiftLink(new URL('https://example.test/'), {
+      to: 'Danny',
+      from: 'Mia',
+      msg: '平安',
+      world,
+    });
+    const token = new URLSearchParams(link.hash.slice(1)).get('g')!;
+    const { gift } = parseAppUrlConfig(
+      '?g=' + token + '&sig=test&world=lake&song=silent-night&color=ice',
+      '#g=bad'
+    );
+    expect(gift).toMatchObject({ world, song: 'jingle-bells', letterColor: 'gold' });
+  });
+  it('rejects invalid modes and keeps legacy preview shortcuts', () => {
+    expect(parseAppUrlConfig('?world=bad').gift.world).toBe('duet');
+    expect(parseAppUrlConfig('?scene=2d').gift.world).toBe('hearth');
   });
 
   it('still silently supports legacy ?to=&msg=&from= for author debugging', () => {
     const cfg = parseAppUrlConfig('?to=%E5%A6%B9%E5%A6%B9&msg=%E5%BC%80%E5%BF%83&from=%E5%93%A5%E5%93%A5');
-    expect(cfg.maker).toBe(false);
+
     expect(cfg.gift.to).toBe('妹妹');
     expect(cfg.gift.msg).toBe('开心');
     expect(cfg.gift.from).toBe('哥哥');
@@ -92,13 +97,23 @@ describe('giftCodec — salted opaque ?g= gift tokens', () => {
     expect(danny.search).toBe('');
     expect(danny.href).not.toContain('Danny');
     expect(hefei.hash).not.toBe(danny.hash);
-    expect(parseAppUrlConfig('?to=old', danny.hash).gift).toMatchObject({ to: 'Danny', msg: 'Happy Christmas!', from: 'Mia' });
-    expect(parseAppUrlConfig('', hefei.hash).gift).toMatchObject({ to: '何菲', msg: '圣诞快乐！', hasCustomParams: true });
+    expect(parseAppUrlConfig('?to=old', danny.hash).gift).toMatchObject({
+      to: 'Danny',
+      msg: 'Happy Christmas!',
+      from: 'Mia',
+    });
+    expect(parseAppUrlConfig('', hefei.hash).gift).toMatchObject({
+      to: '何菲',
+      msg: '圣诞快乐！',
+      hasCustomParams: true,
+    });
   });
 
   it('keeps the public page usable for malformed fragments and refuses unsafe studio targets', () => {
     expect(parseAppUrlConfig('', '#g=not!a!token').gift.hasCustomParams).toBe(false);
-    expect(() => createGiftLink(new URL('javascript:alert(1)'), { to: 'Danny', msg: '', from: '' })).toThrow();
+    expect(() =>
+      createGiftLink(new URL('javascript:alert(1)'), { to: 'Danny', msg: '', from: '' })
+    ).toThrow();
     expect(() => createGiftLink(new URL('https://example.test/'), { to: ' ', msg: '', from: '' })).toThrow();
   });
 
@@ -142,5 +157,29 @@ describe('giftCodec — salted opaque ?g= gift tokens', () => {
     expect(Array.from(cfg.gift.to).length).toBe(14);
     expect(Array.from(cfg.gift.msg).length).toBe(72);
     expect(Array.from(cfg.gift.from).length).toBe(14);
+  });
+});
+
+// Captured from the pre-P6 encoder, including the retired zodiac field.
+describe('issued snow-village gifts', () => {
+  it.each([
+    [
+      'duet',
+      'zRM-Te7p8CZSKScF6YjxEwxcpZgvEWw4hISy681zYVIpKhI9rrHnmmBrDn1J7dAYHRcepi_o7LzANDFFdaq-oKKePmFu4Pbo8c9gQzLSjXRIX241YAP5geP2aXs0f_A',
+    ],
+    [
+      'hearth',
+      'yYUUg7DXzhQEExX7u_YjeeaK884RT0b20vZkPQMtr4QfHEDjlI_VTFpddK-3oz52S_3ImP3Com42bmcLq_jskpRMZFtU1ODO32ArOfWxbEQvQxUqDvup9y8kVCShtZ3Ai2pZWQ3q1pz0J3Q-vPTJZUxSLlA',
+    ],
+  ])('maps to %s without changing the letter or music', (world, token) => {
+    expect(parseAppUrlConfig('?g=' + token + '&sig=existing').gift).toMatchObject({
+      world,
+      to: 'Danny',
+      msg: '冬日平安',
+      from: 'Mia',
+      song: 'we-wish',
+      letterColor: 'ice',
+      letterFont: 'romantic',
+    });
   });
 });

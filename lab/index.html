@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>星河入梦 · 给你的圣诞夜</title>
+    <style>
+      body {
+        background: #030812;
+        color: #eadfc6;
+        margin: 0;
+        overflow: hidden;
+        font: 14px system-ui;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      #status:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        z-index: 10;
+        background: #030812;
+        text-align: center;
+        letter-spacing: 0.2em;
+      }
+      nav {
+        z-index: 2;
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        max-width: calc(100% - 44px);
+        border: 1px solid #d6be8640;
+        padding: 9px 16px;
+        border-radius: 24px;
+        background: #020816a8;
+        backdrop-filter: blur(14px);
+        transition: opacity 0.35s;
+        white-space: nowrap;
+      }
+      nav.quiet {
+        opacity: 0;
+      }
+      nav.quiet:is(:focus-within, :hover) {
+        opacity: 1;
+      }
+      button {
+        font: inherit;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: inherit;
+      }
+      nav button[aria-pressed='false'] {
+        opacity: 0.5;
+        text-decoration: line-through;
+      }
+      input {
+        width: min(18vw, 281px);
+        accent-color: #e7c987;
+      }
+      small {
+        opacity: 0.65;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 864px) {
+        small {
+          display: none;
+        }
+        nav {
+          font-size: 12px;
+          gap: 2px;
+          padding: 7px 10px;
+        }
+        button {
+          padding: 5px 4px;
+        }
+        input {
+          width: clamp(42px, 18vw, 120px);
+        }
+      }
+      @media (max-width: 550px) {
+        nav {
+          flex-wrap: wrap;
+          justify-content: center;
+          width: min(94vw, 410px);
+        }
+        input {
+          width: 25vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">正在点亮星河</div>
+    <article id="proof" aria-label="72 字祝福试排" aria-hidden="true">
+      <h1 lang="en">Merry Christmas</h1>
+      <h2></h2>
+      <p></p>
+      <footer></footer>
+    </article>
+    <nav hidden>
+      <small></small><button id="show">试演</button><button id="back">入湖</button
+      ><input aria-label="穿越进度" type="range" min="0" max="1" step="0.0001" value="0" /><button id="next">
+        回家</button
+      ><button id="crown">特写</button><button id="letter">试排</button><button id="speed">1×</button
+      ><button id="bloom">柔光</button><button id="focus">景深</button>
+    </nav>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

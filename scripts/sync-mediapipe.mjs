@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, copyFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, readdirSync, copyFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +20,14 @@ function syncWasmFiles() {
   }
 
   mkdirSync(wasmDestDir, { recursive: true });
-  const entries = readdirSync(wasmSrcDir);
+  // FilesetResolver.forVisionTasks(url) uses classic scripts, with SIMD or without it.
+  const entries = readdirSync(wasmSrcDir).filter((name) =>
+    /^vision_wasm_(?:nosimd_)?internal\.(?:js|wasm)$/.test(name)
+  );
+  if (entries.length !== 4) throw new Error('缺少 MediaPipe 运行文件，请检查已安装的 tasks-vision 版本。');
+  // Only remove the obsolete generated variants on incremental installs.
+  for (const ext of ['js', 'wasm'])
+    rmSync(join(wasmDestDir, 'vision_wasm_module_internal.' + ext), { force: true });
   let copiedCount = 0;
 
   for (const name of entries) {

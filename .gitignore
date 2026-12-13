@@ -13,3 +13,5 @@ _backup_2d_cinema
 .wbapp_*.genie
 .deploy-transfer
 .gift-incoming
+.lab-cache/
+.ruff_cache

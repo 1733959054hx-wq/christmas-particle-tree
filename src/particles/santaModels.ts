@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { normalView, normalWorld, positionViewDirection, vec3 } from 'three/tsl';
 
 export interface SantaSleighModel {
   group: THREE.Group;
@@ -11,10 +12,14 @@ export interface SantaSleighModel {
 export interface ArticulatedLeg {
   hip: THREE.Group;
   knee: THREE.Group;
+  hock: THREE.Group;
+  ankle: THREE.Group;
 }
 
 export interface ReindeerModel {
   group: THREE.Group;
+  head: THREE.Group;
+  tail: THREE.Mesh;
   legs: {
     fl: ArticulatedLeg;
     fr: ArticulatedLeg;
@@ -47,8 +52,8 @@ export function createSantaModelLibrary(): SantaModelLibrary {
   // --- Shared PBR Holiday Materials (subtle emissive floor keeps night-sky forms rich & luminous) ---
   const crimsonLacquer = track(
     new THREE.MeshStandardMaterial({
-      color: 0xb81428,
-      emissive: 0x420710,
+      color: 0x921731,
+      emissive: 0x270f1f,
       roughness: 0.32,
       metalness: 0.18,
     })
@@ -134,34 +139,41 @@ export function createSantaModelLibrary(): SantaModelLibrary {
   );
 
   // Reindeer materials
-  const deerCoatNear = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x99643c,
-      emissive: 0x341f11,
-      roughness: 0.74,
-      metalness: 0.04,
-    })
-  );
-  const deerCoatFar = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x805130,
-      emissive: 0x26150b,
-      roughness: 0.78,
-      metalness: 0.04,
-    })
-  );
+  // The moon and the lake tint opposite edges of the coat. The same
+  // Fresnel term is evaluated from the reflected camera beneath the ice.
+  const makeCoat = (far: boolean) => {
+    const coat = track(
+      new THREE.MeshStandardNodeMaterial({
+        color: far ? 0x59404a : 0x89533a,
+        roughness: 0.81,
+      })
+    );
+    const edge = normalView.dot(positionViewDirection).clamp().oneMinus().pow(2.35);
+    const top = normalWorld.y.add(0.22).clamp();
+    const silver = vec3(0.23, 0.46, 0.58).mul(top);
+    const lantern = vec3(0.33, 0.129, 0.047).mul(top.oneMinus());
+    coat.emissiveNode = vec3(0.014, 0.012, 0.024).add(
+      silver
+        .add(lantern)
+        .mul(edge)
+        .mul(far ? 0.69 : 1)
+    );
+    return coat;
+  };
+  const deerCoatNear = makeCoat(false);
+  const deerCoatFar = makeCoat(true);
   const deerCream = track(
     new THREE.MeshStandardMaterial({
-      color: 0xefe5d2,
-      emissive: 0x463e32,
+      color: 0xe5d2b8,
+      emissive: 0x302839,
       roughness: 0.84,
       metalness: 0.02,
     })
   );
   const antlerMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x563926,
-      emissive: 0x20130a,
+      color: 0x855839,
+      emissive: 0x51311d,
       roughness: 0.62,
       metalness: 0.06,
     })
@@ -193,11 +205,11 @@ export function createSantaModelLibrary(): SantaModelLibrary {
   );
 
   // --- Shared Reindeer Geometries (reused across all 9 reindeer!) ---
-  const torsoGeo = track(new THREE.CapsuleGeometry(0.24, 0.66, 8, 14));
+  const torsoGeo = track(new THREE.CapsuleGeometry(0.214, 0.66, 8, 14));
   torsoGeo.rotateZ(Math.PI * 0.5);
   const bellyGeo = track(new THREE.CapsuleGeometry(0.19, 0.56, 6, 12));
   bellyGeo.rotateZ(Math.PI * 0.5);
-  const chestGeo = track(new THREE.SphereGeometry(0.255, 12, 10));
+  const chestGeo = track(new THREE.SphereGeometry(0.236, 12, 10));
   const rumpGeo = track(new THREE.SphereGeometry(0.235, 12, 10));
   const neckGeo = track(new THREE.CylinderGeometry(0.125, 0.19, 0.48, 12));
   const maneGeo = track(new THREE.SphereGeometry(0.195, 10, 10));
@@ -208,19 +220,27 @@ export function createSantaModelLibrary(): SantaModelLibrary {
   const eyeGeo = track(new THREE.SphereGeometry(0.028, 8, 6));
   const noseGeo = track(new THREE.SphereGeometry(0.052, 10, 8));
   const tailGeo = track(new THREE.ConeGeometry(0.068, 0.2, 8));
-  const harnessRingGeo = track(new THREE.TorusGeometry(0.248, 0.032, 8, 18));
+  const harnessRingGeo = track(new THREE.TorusGeometry(0.224, 0.027, 8, 18));
   const collarRingGeo = track(new THREE.TorusGeometry(0.18, 0.032, 8, 16));
   const medallionGeo = track(new THREE.SphereGeometry(0.048, 8, 6));
   const studGeo = track(new THREE.SphereGeometry(0.024, 6, 5));
 
   // Articulated leg geometries (pivoted at top of each segment)
-  const upperLegGeo = track(new THREE.CylinderGeometry(0.068, 0.048, 0.42, 8));
-  upperLegGeo.translate(0, -0.21, 0);
-  const lowerLegGeo = track(new THREE.CylinderGeometry(0.044, 0.032, 0.4, 8));
-  lowerLegGeo.translate(0, -0.2, 0);
-  const hoofGeo = track(new THREE.ConeGeometry(0.048, 0.095, 7));
-  hoofGeo.rotateX(Math.PI);
-  hoofGeo.translate(0.015, -0.43, 0);
+  // Taper from a muscular shoulder/haunch to a narrow cannon bone. The
+  // rounded overlaps hide seams even when the carpus folds through 135°.
+  function limb(length: number, radii: number[]) {
+    const profile = radii.map((r, i) => new THREE.Vector2(r, -length + (length * i) / (radii.length - 1)));
+    return track(new THREE.LatheGeometry(profile, 10));
+  }
+  const thighGeo = limb(0.285, [0.065, 0.096, 0.134, 0.146, 0.135]);
+  const armGeo = limb(0.244, [0.061, 0.081, 0.105, 0.112, 0.093]);
+  const shankGeo = limb(0.316, [0.042, 0.04, 0.047, 0.063, 0.071]);
+  const cannonGeo = limb(0.245, [0.035, 0.028, 0.032, 0.042]);
+  const jointGeo = track(new THREE.SphereGeometry(0.047, 9, 7));
+  const pasternGeo = limb(0.078, [0.035, 0.032, 0.035]);
+  const hoofGeo = track(new THREE.SphereGeometry(1, 10, 7));
+  hoofGeo.scale(0.07, 0.051, 0.046);
+  hoofGeo.translate(0.019, -0.092, 0);
 
   // Branching 3D antler tube geometries (left & right mirrored)
   const buildAntlerGeos = (side: 1 | -1): THREE.TubeGeometry[] => {
@@ -353,31 +373,35 @@ export function createSantaModelLibrary(): SantaModelLibrary {
       root.add(stud);
     }
 
-    // 4 Articulated 3D Galloping Legs
-    const makeLeg = (x: number, y: number, z: number): ArticulatedLeg => {
-      const hip = new THREE.Group();
-      hip.position.set(x, y, z);
-      const upper = new THREE.Mesh(upperLegGeo, coat);
-      hip.add(upper);
-
-      const knee = new THREE.Group();
-      knee.position.set(0, -0.4, 0);
-      const lower = new THREE.Mesh(lowerLegGeo, coat);
-      const hoof = new THREE.Mesh(hoofGeo, hoofMat);
-      knee.add(lower, hoof);
-      hip.add(knee);
-
+    const makeLeg = (x: number, z: number): ArticulatedLeg => {
+      const rear = x < 0;
+      const hip = new THREE.Group(),
+        knee = new THREE.Group(),
+        hock = new THREE.Group(),
+        ankle = new THREE.Group();
+      hip.position.set(x, 0.076, z);
+      knee.position.y = rear ? -0.285 : -0.244;
+      hock.position.y = -0.316;
+      ankle.position.y = -0.245;
+      const hinge = new THREE.Mesh(jointGeo, coat);
+      hinge.scale.setScalar(1.48);
+      const fetlock = new THREE.Mesh(jointGeo, coat);
+      fetlock.scale.setScalar(0.82);
+      hip.add(new THREE.Mesh(rear ? thighGeo : armGeo, coat), knee);
+      knee.add(hinge, new THREE.Mesh(shankGeo, coat), hock);
+      hock.add(new THREE.Mesh(jointGeo, coat), new THREE.Mesh(cannonGeo, coat), ankle);
+      ankle.add(fetlock, new THREE.Mesh(pasternGeo, coat), new THREE.Mesh(hoofGeo, hoofMat));
       root.add(hip);
-      return { hip, knee };
+      return { hip, knee, hock, ankle };
     };
-
-    const fl = makeLeg(0.32, -0.06, 0.14);
-    const fr = makeLeg(0.32, -0.06, -0.14);
-    const bl = makeLeg(-0.34, -0.06, 0.14);
-    const br = makeLeg(-0.34, -0.06, -0.14);
-
+    const fl = makeLeg(0.34, 0.127),
+      fr = makeLeg(0.34, -0.127);
+    const bl = makeLeg(-0.345, 0.12),
+      br = makeLeg(-0.345, -0.12);
     return {
       group: root,
+      head: headGroup,
+      tail,
       legs: { fl, fr, bl, br },
       collarLocal: new THREE.Vector3(0.46, 0.22, 0),
       noseLocal: new THREE.Vector3(0.9, 0.56, 0),

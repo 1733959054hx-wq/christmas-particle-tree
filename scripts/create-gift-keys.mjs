@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { giftKeyDirectory, privateKeyFile, publicKeyFile } from '../server/giftSignatures.mjs';
 
 mkdirSync(giftKeyDirectory, { recursive: true, mode: 0o700 });
@@ -9,8 +9,12 @@ try {
   privateKey = createPrivateKey(readFileSync(privateKeyFile));
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
+  if (existsSync(publicKeyFile)) throw new Error('检测到现有公钥，请先恢复与它匹配的私钥。');
   const keys = generateKeyPairSync('ed25519');
-  writeFileSync(privateKeyFile, keys.privateKey.export({ type: 'pkcs8', format: 'pem' }), { flag: 'wx', mode: 0o600 });
+  writeFileSync(privateKeyFile, keys.privateKey.export({ type: 'pkcs8', format: 'pem' }), {
+    flag: 'wx',
+    mode: 0o600,
+  });
   privateKey = keys.privateKey;
 }
 if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('需要 Ed25519 签发私钥。');

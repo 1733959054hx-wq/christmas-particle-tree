@@ -17,30 +17,43 @@ describe('gift delivery authorization', () => {
     try {
       await mkdir(join(directory, 'assets'));
       await mkdir(join(directory, 'scenes'));
-      const scenes = ['alpine-mountains.png', 'cottages-atlas.png', 'foreground-spruce.png', 'village-main.jpg'];
+      const scenes = ['cabin-light.png'];
+      const models = new Map([
+        ['crown.glb', 'model/gltf-binary'],
+        ['window.ktx2', 'image/ktx2'],
+      ]);
+      for (const name of models.keys()) await writeFile(join(directory, 'scenes', name), name);
       for (const name of scenes) await writeFile(join(directory, 'scenes', name), name);
       await writeFile(join(directory, 'index.html'), '<!doctype html><title>Gift</title>');
+      await writeFile(join(directory, 'assets', 'sample.wasm'), 'z'.repeat(4096));
       await writeFile(join(directory, 'assets', 'gift.js'), 'export const gift = true;');
       server = createGiftServer({ directory, site, publicKey: keys.publicKey });
       await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
       const origin = `http://127.0.0.1:${server.address().port}`;
-      const request = (path, options = {}) => new Promise((resolve, reject) => {
-        httpRequest(origin + path, {
-          ...options,
-          headers: { Host: site.host, ...options.headers },
-        }, (response) => {
-          const chunks = [];
-          response.on('data', (chunk) => chunks.push(chunk));
-          response.on('error', reject);
-          response.on('end', () => {
-            const headers = new Headers();
-            for (const [name, values] of Object.entries(response.headers)) {
-              for (const value of Array.isArray(values) ? values : [values]) headers.append(name, value);
+      const request = (path, options = {}) =>
+        new Promise((resolve, reject) => {
+          httpRequest(
+            origin + path,
+            {
+              ...options,
+              headers: { Host: site.host, ...options.headers },
+            },
+            (response) => {
+              const chunks = [];
+              response.on('data', (chunk) => chunks.push(chunk));
+              response.on('error', reject);
+              response.on('end', () => {
+                const headers = new Headers();
+                for (const [name, values] of Object.entries(response.headers)) {
+                  for (const value of Array.isArray(values) ? values : [values]) headers.append(name, value);
+                }
+                resolve(new Response(Buffer.concat(chunks), { status: response.statusCode, headers }));
+              });
             }
-            resolve(new Response(Buffer.concat(chunks), { status: response.statusCode, headers }));
-          });
-        }).on('error', reject).end();
-      });
+          )
+            .on('error', reject)
+            .end();
+        });
       const token = 'Z2lmdC1wYXlsb2Fk';
       const signature = signGiftToken(site, token, keys.privateKey);
       const good = `/?g=${token}&sig=${signature}`;
@@ -57,7 +70,8 @@ describe('gift delivery authorization', () => {
         `${good}&to=Someone`,
         `/index.html?g=${token}&sig=${signature}`,
         '/assets/gift.js',
-      ]) expect((await request(path)).status, path).toBe(403);
+      ])
+        expect((await request(path)).status, path).toBe(403);
       expect((await request(good, { headers: { Host: 'wrong.example.test' } })).status).toBe(403);
 
       const received = await request(good);
@@ -69,10 +83,31 @@ describe('gift delivery authorization', () => {
       expect(received.headers.get('cache-control')).toBe('private, no-store');
       expect(received.headers.get('referrer-policy')).toBe('no-referrer');
       const headers = { Cookie: sessionCookie.split(';', 1)[0] };
+      for (const [name, type] of models) {
+        const path = '/scenes/' + name;
+        expect((await request(path)).status).toBe(403);
+        const model = await request(path, { headers });
+        expect(model.status).toBe(200);
+        expect(model.headers.get('content-type')).toBe(type);
+        expect(await model.text()).toBe(name);
+      }
+      const wasm = await request('/assets/sample.wasm', {
+        headers: { ...headers, 'Accept-Encoding': 'gzip, br' },
+      });
+      expect(wasm.headers.get('content-encoding')).toBe('br');
+      expect(wasm.headers.get('vary')).toBe('Accept-Encoding');
+      expect(Number(wasm.headers.get('content-length'))).toBeLessThan(4096);
+      const raw = await request('/assets/sample.wasm', {
+        headers: { ...headers, 'Accept-Encoding': 'br;q=0' },
+      });
+      expect((await raw.text()).length).toBe(4096);
+      expect((await request('/assets/sample.wasm')).status).toBe(403);
       const assets = await request('/assets/gift.js', { headers });
       expect(assets.status).toBe(200);
       expect(await assets.text()).toBe('export const gift = true;');
-      expect((await request('/assets/gift.js', { headers, method: 'HEAD' })).headers.get('content-length')).toBe('25');
+      expect(
+        (await request('/assets/gift.js', { headers, method: 'HEAD' })).headers.get('content-length')
+      ).toBe('25');
       for (const name of scenes) {
         const path = '/scenes/' + name;
         expect((await request(path)).status).toBe(403);

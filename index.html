@@ -2,55 +2,21 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#030612" />
-    <meta name="dcterms.source" content="Adapted from Mapzen Terrain Tiles. 3DEP data courtesy of the U.S. Geological Survey. https://registry.opendata.aws/terrain-tiles/" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
-    <meta
-      name="description"
-      content="打开即赏雪夜圣诞树，可用鼠标或触控旋转和缩放，也可开启摄像头手势或播放圣诞音乐。"
-    />
-    <title>雪夜圣诞树 · WebGPU 互动粒子</title>
-    <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23071426%22%2F%3E%3Cpath%20d%3D%22M14%2024h4v5h-4z%22%20fill%3D%22%23c38c5b%22%2F%3E%3Cpath%20d%3D%22m16%208-6%209h3l-6%208h18l-6-8h3z%22%20fill%3D%22%2337806b%22%2F%3E%3Cpath%20d%3D%22m16%208-6%209h3l3-3%203%203h3z%22%20fill%3D%22%23dcece8%22%2F%3E%3Cpath%20d%3D%22m16%202%20.9%202.1L19%205l-2.1.9L16%208l-.9-2.1L13%205l2.1-.9z%22%20fill%3D%22%23ffe299%22%2F%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%2221%22%20r%3D%221.1%22%20fill%3D%22%23ffe299%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2222%22%20r%3D%221.1%22%20fill%3D%22%23f08c78%22%2F%3E%3C%2Fsvg%3E" />
-    <style>
-      html,
-      body,
-      #app,
-      #canvas-host {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-      }
-      html,
-      body {
-        background: radial-gradient(circle at 50% 38%, #0a1733 0%, #050a1a 55%, #02040b 100%);
-      }
-      #landscape-prompt { display: none; }
-    </style>
+    <meta name="theme-color" content="#030812" />
+    <link rel="icon" href="data:," />
+    <title>星河入梦 · 给你的圣诞夜</title>
   </head>
   <body>
-    <div id="app">
-      <div id="canvas-host" aria-label="3D 粒子圣诞树互动舞台"></div>
-      <section id="scene-fallback" hidden aria-label="雪夜圣诞树">
-        <img class="forest-still" alt="" width="2560" height="1600" />
-        <p>圣诞快乐</p>
-      </section>
-      <section id="landscape-prompt" aria-labelledby="landscape-title">
-        <img class="landscape-preview" alt="" width="2560" height="1600" />
-        <div class="landscape-content">
-          <span class="landscape-phone" aria-hidden="true"></span>
-          <h1 id="landscape-title">请横屏观看</h1>
-          <p>把手机横过来，雪夜场景就会自动展开。</p>
-          <p class="landscape-help">请先关闭竖屏锁定，或开启自动旋转。</p>
-          <button class="landscape-continue" type="button" hidden>继续竖屏观看</button>
-        </div>
-      </section>
-    </div>
+    <main id="status" role="status"><i aria-hidden="true">✦</i>正在点亮星河</main>
+    <article id="proof" aria-label="圣诞祝福信" aria-hidden="true">
+      <h1 lang="en">Merry Christmas</h1>
+      <h2></h2>
+      <p></p>
+      <footer></footer>
+    </article>
+    <noscript>圣诞快乐！请开启 JavaScript 查收这封信。</noscript>
     <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

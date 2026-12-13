@@ -1,9 +1,4 @@
-import {
-  DEFAULT_ZODIAC_ID,
-  isValidZodiacId,
-  type ZodiacId,
-} from '../particles/zodiacData';
-import { DEFAULT_FOREST_THEME, isForestTheme, type ForestTheme } from './forestTheme';
+import { isWorld, type World } from './world';
 import {
   DEFAULT_LETTER_COLOR,
   DEFAULT_LETTER_FONT,
@@ -32,8 +27,7 @@ export interface GiftPayload {
   msg: string;
   from: string;
   song?: SongId;
-  zodiac?: ZodiacId;
-  forestTheme?: ForestTheme;
+  world?: World;
   letterFont?: LetterFontId;
   letterColor?: LetterColorId;
 }
@@ -68,10 +62,7 @@ function fromBase64Url(token: string): Uint8Array | null {
 
 function keystreamByte(index: number, saltA: number, saltB: number): number {
   const secretChar = SALT_SECRET.charCodeAt(index % SALT_SECRET.length);
-  const mixed =
-    (secretChar ^ saltA) +
-    ((index * 31 + saltB) & 0xff) +
-    ((saltA * 17) & 0xff);
+  const mixed = (secretChar ^ saltA) + ((index * 31 + saltB) & 0xff) + ((saltA * 17) & 0xff);
   return mixed & 0xff;
 }
 
@@ -88,12 +79,7 @@ export function encodeGiftToken(payload: GiftPayload, fixedSalt?: [number, numbe
   if (payload.song && payload.song !== DEFAULT_SONG_ID) {
     data.s = payload.song;
   }
-  if (payload.zodiac && payload.zodiac !== DEFAULT_ZODIAC_ID) {
-    data.z = payload.zodiac;
-  }
-  if (isForestTheme(payload.forestTheme) && payload.forestTheme !== DEFAULT_FOREST_THEME) {
-    data.l = payload.forestTheme;
-  }
+  if (isWorld(payload.world)) data.w = payload.world;
   if (isValidLetterFontId(payload.letterFont) && payload.letterFont !== DEFAULT_LETTER_FONT) {
     data.fn = payload.letterFont;
   }
@@ -151,8 +137,7 @@ export function decodeGiftToken(token: string | null): Partial<GiftPayload> | nu
       msg: typeof parsed.m === 'string' ? parsed.m : undefined,
       from: typeof parsed.f === 'string' ? parsed.f : undefined,
       song: isValidSongId(parsed.s) ? parsed.s : undefined,
-      zodiac: isValidZodiacId(parsed.z) ? parsed.z : undefined,
-      forestTheme: isForestTheme(parsed.l) ? parsed.l : undefined,
+      world: isWorld(parsed.w) ? parsed.w : parsed.l === 'woodland-cabin' ? 'hearth' : undefined,
       letterFont: isValidLetterFontId(parsed.fn) ? parsed.fn : undefined,
       letterColor: isValidLetterColorId(parsed.cl) ? parsed.cl : undefined,
     };

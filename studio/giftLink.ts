@@ -16,7 +16,7 @@ export function createGiftLink(page: URL, payload: GiftPayload): URL {
     msg: sanitizeGiftText(payload.msg, GIFT_TEXT_LIMITS.msg),
     from: sanitizeGiftText(payload.from, GIFT_TEXT_LIMITS.from),
     song: payload.song,
-    forestTheme: payload.forestTheme,
+    world: payload.world,
     letterFont: payload.letterFont,
     letterColor: payload.letterColor,
   })}`;

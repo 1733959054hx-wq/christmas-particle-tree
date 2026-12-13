@@ -1,6 +1,7 @@
 /* Handwriting adapted from LXGW WenKai Lite v1.530. See public/fonts/OFL.txt. */
 @font-face {
-  font-family: "Snow Letter Kai";
+  font-family: "Snow Letter Kai Extra";
+  unicode-range: U+3400-9FFF, U+F900-FAFF, U+20000-323AF;
   src: url('/fonts/snow-letter-kai-extra.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;

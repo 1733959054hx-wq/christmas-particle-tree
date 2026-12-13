@@ -1,0 +1,79 @@
+@import '../ui/giftFont.css';
+/* The bundled XiaoWei face fills both counters of 回, even at 60px.
+   Keep its spacing and borrow only that glyph from the local serif face. */
+@font-face {
+  font-family: 'Letter Serif Hui';
+  src: url('/fonts/letter/noto-serif-sc/noto-serif-sc-118-300-normal.woff2') format('woff2');
+  unicode-range: U+56DE;
+}
+#proof {
+  position: fixed;
+  z-index: 1;
+  width: 41.5vw;
+  right: max(5.5vw, env(safe-area-inset-right));
+  top: 49%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  text-shadow:
+    0 0 0.44em var(--soft),
+    0 1px 3px #100302ba;
+  font-size: min(1.91vw, 4.24dvh);
+  line-height: 1.76;
+  line-break: strict;
+  opacity: 0;
+  visibility: hidden;
+}
+#proof[data-ready='true'] {
+  visibility: visible;
+}
+#proof h1,
+#proof h2,
+#proof p,
+#proof footer {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+}
+#proof h1 {
+  color: var(--title);
+  font-size: 2.89em;
+  white-space: nowrap;
+  font-kerning: normal;
+  line-height: 1.28;
+}
+#proof h2 {
+  margin: 0.36em 0 0.41em;
+  font-size: 1.28em;
+  line-height: 1.44;
+  color: var(--sign);
+}
+#proof p {
+  text-wrap: balance;
+}
+#proof footer {
+  text-align: right;
+  font-size: 1.08em;
+  margin-top: 0.72em;
+  color: var(--sign);
+}
+#proof[data-face='luxury'] h1 {
+  font-size: 1.56em;
+  line-height: 1.75;
+}
+#proof[data-face='vintage'] h1 {
+  font-style: italic;
+  font-size: 2.48em;
+}
+#proof[data-face='expressive'] h1 {
+  font-size: 2.28em;
+}
+#proof[data-face='romantic'] h1 {
+  font-size: 2.6em;
+}
+@media (max-aspect-ratio: 1.47) {
+  #proof {
+    width: 40vw;
+    right: 4.5vw;
+    font-size: 1.87vw;
+  }
+}

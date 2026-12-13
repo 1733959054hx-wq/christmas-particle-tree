@@ -17,5 +17,5 @@
     "noUncheckedSideEffectImports": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "studio/main.ts"]
+  "include": ["src", "studio/main.ts", "lab/*.ts"]
 }

@@ -1,9 +1,9 @@
 import './style.css';
-import '../src/ui/giftFont.css';
+import '../src/film/proof.css';
 import { MusicBoxSynth } from '../src/audio/musicBoxSynth';
 import { DEFAULT_SONG_ID, isValidSongId, SONG_OPTIONS, type SongId } from '../src/core/giftCodec';
-import { DEFAULT_FOREST_THEME, FOREST_THEMES, isForestTheme, type ForestTheme } from '../src/core/forestTheme';
-import { FOREST_STILLS } from '../src/core/forestStills';
+import { DEFAULT_WORLD, WORLDS, isWorld, type World } from '../src/core/world';
+
 import {
   DEFAULT_LETTER_COLOR,
   DEFAULT_LETTER_FONT,
@@ -17,9 +17,25 @@ import {
   type LetterColorId,
   type LetterFontId,
 } from '../src/core/letterStyle';
-import { DEFAULT_GIFT_FROM, DEFAULT_GIFT_MSG, DEFAULT_GIFT_TO, GIFT_TEXT_LIMITS, sanitizeGiftText } from '../src/types';
+import {
+  DEFAULT_GIFT_FROM,
+  DEFAULT_GIFT_MSG,
+  DEFAULT_GIFT_TO,
+  GIFT_TEXT_LIMITS,
+  sanitizeGiftText,
+} from '../src/types';
 import { createSignedGiftLink } from './giftLink';
 
+const cover = document.querySelector<HTMLImageElement>('#view')!;
+const dialog = document.querySelector<HTMLDialogElement>('dialog')!;
+const frame = document.querySelector<HTMLElement>('.frame')!;
+const previewArea = frame.parentElement!;
+document.querySelector('#expand')!.addEventListener('click', () => {
+  dialog.append(frame);
+  dialog.showModal();
+});
+dialog.onclick = () => dialog.close();
+dialog.onclose = () => previewArea.insertBefore(frame, previewArea.querySelector('.address'));
 const form = document.querySelector<HTMLFormElement>('#gift-form')!;
 const page = document.querySelector<HTMLInputElement>('#page')!;
 const publicAddress = document.querySelector<HTMLButtonElement>('#public-address')!;
@@ -30,7 +46,7 @@ const messageCount = document.querySelector<HTMLElement>('#message-count');
 const sender = document.querySelector<HTMLInputElement>('#sender')!;
 const songSelect = document.querySelector<HTMLSelectElement>('#song')!;
 const auditionBtn = document.querySelector<HTMLButtonElement>('#audition')!;
-const forestOptions = document.querySelector<HTMLElement>('#forest-options')!;
+const worldOptions = document.querySelector<HTMLElement>('#world-options')!;
 const fontOptions = document.querySelector<HTMLElement>('#font-options')!;
 const colorOptions = document.querySelector<HTMLElement>('#color-options')!;
 const previewLetter = document.querySelector<HTMLElement>('.preview-letter')!;
@@ -48,43 +64,43 @@ for (const opt of SONG_OPTIONS) {
   option.textContent = opt.label;
   songSelect.append(option);
 }
-songSelect.value = DEFAULT_SONG_ID;
+songSelect.value = 'silent-night';
 
 const selectedSong = (): SongId => (isValidSongId(songSelect.value) ? songSelect.value : DEFAULT_SONG_ID);
 
-for (const theme of FOREST_THEMES) {
+for (const theme of WORLDS) {
   const card = document.createElement('label');
-  card.className = 'forest-option';
+  card.className = 'world-option';
 
   const img = document.createElement('img');
-  img.src = FOREST_STILLS[theme.id];
-  img.alt = theme.label;
+  img.src = '/stills/letter-' + theme.id + '.jpg';
+  img.alt = '';
   img.loading = 'eager';
 
   const row = document.createElement('span');
-  row.className = 'forest-choice';
+  row.className = 'world-choice';
 
   const radio = document.createElement('input');
   radio.type = 'radio';
-  radio.name = 'forestTheme';
+  radio.name = 'world';
   radio.value = theme.id;
-  radio.checked = theme.id === DEFAULT_FOREST_THEME;
+  radio.checked = theme.id === DEFAULT_WORLD;
 
   const text = document.createElement('span');
   text.textContent = theme.label;
 
   const hint = document.createElement('small');
-  hint.className = 'forest-hint';
+  hint.className = 'world-hint';
   hint.textContent = theme.hint;
 
   row.append(radio, text);
   card.append(img, row, hint);
-  forestOptions.append(card);
+  worldOptions.append(card);
 }
 
-const selectedForestTheme = (): ForestTheme => {
-  const checked = form.querySelector<HTMLInputElement>('input[name="forestTheme"]:checked');
-  return checked && isForestTheme(checked.value) ? checked.value : DEFAULT_FOREST_THEME;
+const selectedWorld = (): World => {
+  const checked = form.querySelector<HTMLInputElement>('input[name="world"]:checked');
+  return checked && isWorld(checked.value) ? checked.value : DEFAULT_WORLD;
 };
 
 for (const font of LETTER_FONT_OPTIONS) {
@@ -104,17 +120,9 @@ for (const font of LETTER_FONT_OPTIONS) {
   name.className = 'font-option-name';
   name.textContent = font.name;
 
-  const tag = document.createElement('span');
-  tag.className = 'font-option-tag';
-  tag.textContent = font.tag;
-
-  top.append(radio, name, tag);
-
-  const sub = document.createElement('small');
-  sub.className = 'font-option-sub';
-  sub.textContent = `${font.enFontName} + ${font.zhFontName}`;
-
-  card.append(top, sub);
+  top.append(radio, name);
+  card.title = font.enFontName + ' · ' + font.zhFontName;
+  card.append(top);
   fontOptions.append(card);
 }
 
@@ -200,16 +208,13 @@ window.addEventListener('pagehide', () => {
   void auditionCtx?.close();
 });
 
-recipient.maxLength = GIFT_TEXT_LIMITS.to;
-message.maxLength = GIFT_TEXT_LIMITS.msg;
-sender.maxLength = GIFT_TEXT_LIMITS.from;
 message.value = DEFAULT_GIFT_MSG;
 const draft = () => ({
   to: sanitizeGiftText(recipient.value, GIFT_TEXT_LIMITS.to),
   msg: sanitizeGiftText(message.value, GIFT_TEXT_LIMITS.msg) || DEFAULT_GIFT_MSG,
   from: sanitizeGiftText(sender.value, GIFT_TEXT_LIMITS.from),
   song: selectedSong(),
-  forestTheme: selectedForestTheme(),
+  world: selectedWorld(),
   letterFont: selectedLetterFont(),
   letterColor: selectedLetterColor(),
 });
@@ -220,7 +225,9 @@ const updatePreview = () => {
   void ensureLetterFontLoaded(gift.letterFont, '/');
   previewLetter.dataset.letterFont = gift.letterFont;
   previewLetter.dataset.letterColor = gift.letterColor;
-  previewLetter.style.fontFamily = fontOpt.fontFamily;
+  cover.src = '/stills/letter-' + gift.world + '.jpg';
+  previewLetter.style.fontFamily =
+    gift.letterFont === 'luxury' ? '"Letter Serif Hui", ' + fontOpt.fontFamily : fontOpt.fontFamily;
   previewLetter.style.setProperty('--letter-title', colorOpt.titleHex);
   previewLetter.style.setProperty('--letter-body', colorOpt.bodyHex);
   previewLetter.style.setProperty('--letter-sig', colorOpt.sigHex);
@@ -239,6 +246,8 @@ let draftRevision = 0;
 const invalidateLink = (): void => {
   draftRevision++;
   delivery.hidden = true;
+  link.value = '';
+  open.removeAttribute('href');
   result.textContent = '';
 };
 
@@ -260,7 +269,10 @@ form.addEventListener('change', () => {
   invalidateLink();
 });
 
-for (const [button, address] of [[publicAddress, page.defaultValue], [localAddress, localAddress.value]] as const) {
+for (const [button, address] of [
+  [publicAddress, publicAddress.value],
+  [localAddress, localAddress.value],
+] as const) {
   const syncSelection = () => button.setAttribute('aria-pressed', String(page.value.trim() === address));
   page.addEventListener('input', syncSelection);
   button.addEventListener('click', () => {
@@ -271,6 +283,16 @@ for (const [button, address] of [[publicAddress, page.defaultValue], [localAddre
   syncSelection();
 }
 
+function describeSite() {
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(page.value.trim());
+  document.getElementById('address-help')!.textContent = local
+    ? '仅供本机预览。发送给朋友前，请切到正式站点重新签发。'
+    : page.value.trim().startsWith('http:')
+      ? '公网 HTTP 无法使用摄像头比心，仍可轻点召唤。建议部署 HTTPS。'
+      : '请确认域名与签名收礼服务配置一致。';
+}
+page.addEventListener('input', describeSite);
+describeSite();
 const feedback = (url: URL, copied: boolean) => {
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   const action = copied ? '已复制。' : '专属链接已签发。';
@@ -279,16 +301,20 @@ const feedback = (url: URL, copied: boolean) => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  stopAudition();
   const revision = ++draftRevision;
   delivery.hidden = true;
   result.textContent = '正在签发专属链接…';
   try {
-    const url = await createSignedGiftLink(new URL(page.value.trim()), draft());
+    const target = new URL(page.value.trim());
+    if (target.search || target.hash) throw new Error('请填写站点首页地址，去掉已有参数。');
+    const url = await createSignedGiftLink(target, draft());
     if (revision !== draftRevision) return;
     link.value = url.href;
     open.href = url.href;
     delivery.hidden = false;
     feedback(url, false);
+    delivery.scrollIntoView({ block: 'nearest' });
   } catch (error) {
     if (revision !== draftRevision) return;
     result.textContent = error instanceof Error ? error.message : '请检查收礼页地址和姓名。';
